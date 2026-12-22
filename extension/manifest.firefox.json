@@ -1,0 +1,51 @@
+{
+  "manifest_version": 3,
+  "name": "Lecture Offline Archiver",
+  "version": "1.0.0",
+  "description": "Personal offline lecture archiver companion for saving authorized streams you have access to.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "lecture-archiver@kawaiiherox.dev",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
+  "permissions": ["storage", "tabs"],
+  "host_permissions": [
+    "*://*.pw.live/*",
+    "http://127.0.0.1:45678/*"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.pw.live/*"],
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["*://*.pw.live/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "128": "icons/icon128.png"
+  }
+}

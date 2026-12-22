@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Lecture Offline Archiver</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <div>
+      <h1>Lecture Archiver</h1>
+      <span class="sub">Personal Offline Companion</span>
+    </div>
+    <span id="connBadge" class="badge offline">Checking...</span>
+  </header>
+
+  <div id="offlineBanner" class="banner hidden">
+    Companion app not detected on <code>127.0.0.1:45678</code>. Start <strong>pw-downloader.exe</strong> (or <code>python -m app.main</code>) to download lectures.
+  </div>
+
+  <section class="card">
+    <div class="stream-row">
+      <span id="mpdPill" class="pill warn">MPD: Waiting</span>
+      <span id="keyPill" class="pill warn">Keys: 0</span>
+      <button id="resetStreamBtn" class="link-btn" type="button" title="Clear detected stream for this tab">Reset</button>
+    </div>
+
+    <label class="field-label" for="titleInput">Lecture Title (MP4)</label>
+    <input id="titleInput" type="text" placeholder="Play a lecture for 2 seconds to detect...">
+
+    <div class="grid-2">
+      <div>
+        <label class="field-label" for="qualitySelect">Quality</label>
+        <select id="qualitySelect">
+          <option value="best">Best Available</option>
+          <option value="1080p">1080p</option>
+          <option value="720p">720p</option>
+          <option value="480p">480p</option>
+          <option value="360p">360p</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Format</label>
+        <input type="text" value="MP4 (Auto Mux)" disabled>
+      </div>
+    </div>
+
+    <label class="field-label">Download Folder</label>
+    <div class="folder-row">
+      <input id="folderInput" type="text" placeholder="Loading folder...">
+      <button id="browseBtn" class="btn secondary small" type="button">Browse</button>
+      <button id="openFolderBtn" class="btn secondary small" type="button">Open</button>
+    </div>
+
+    <button id="downloadBtn" class="btn primary" type="button" disabled>
+      Download Lecture
+    </button>
+    <p id="actionMsg" class="action-msg"></p>
+
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Active &amp; Queue</h2>
+      <span id="queueCount" class="muted">0 queued</span>
+    </div>
+    <div id="activeBox" class="empty-msg">No active download.</div>
+    <div id="queueList"></div>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Recent</h2>
+      <button id="clearHistoryBtn" class="link-btn" type="button">Clear</button>
+    </div>
+    <div id="historyList" class="empty-msg">No completed downloads yet.</div>
+  </section>
+
+  <footer class="footer">
+    Made with ❤️ by
+    <a href="https://github.com/KawaiiHeroX" target="_blank" rel="noopener noreferrer">KawaiiHeroX</a>
+    &middot;
+    <a href="https://github.com/KawaiiHeroX/pw-downloader" target="_blank" rel="noopener noreferrer">GitHub</a>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

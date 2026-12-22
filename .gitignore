@@ -1,0 +1,14 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+binaries/
+logs/
+downloads/
+config.json
+build/
+dist/
+*.spec
+releases/
+.DS_Store
+Thumbs.db
