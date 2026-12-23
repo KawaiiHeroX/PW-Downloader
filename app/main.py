@@ -1,7 +1,7 @@
 import logging
 import sys
 
-from app.binaries import binary_status, ensure_binaries
+from app.binaries import binary_status, ensure_binaries, expected_binary_names
 from app.config import APP_NAME, APP_VERSION, HOST, PORT, load_settings
 from app.server import app, queue_mgr
 
@@ -13,8 +13,15 @@ def _quiet_flask_logs() -> None:
         cli.show_server_banner = lambda *args, **kwargs: None
 
 
+def _pause_before_exit() -> None:
+    try:
+        input("\n  Press Enter to exit...")
+    except (EOFError, KeyboardInterrupt):
+        pass
+
+
 def main() -> None:
-    print(f"    Made with <3 by KawaiiHeroX | github.com/KawaiiHeroX/PW-Downloader")
+    print("    Made with <3 by KawaiiHeroX | github.com/KawaiiHeroX/PW-Downloader")
     print("=" * 64)
     print(f"  {APP_NAME} v{APP_VERSION} — Personal Offline Archiver")
     print("=" * 64)
@@ -22,10 +29,11 @@ def main() -> None:
     try:
         ensure_binaries()
     except Exception as exc:
+        names = ", ".join(expected_binary_names().values())
         print(f"\n  [ERROR] Failed to prepare helper binaries: {exc}")
-        print("  Check your internet connection or place N_m3u8DL-RE.exe,")
-        print("  mp4decrypt.exe, and ffmpeg.exe inside the 'binaries/' folder.")
-        input("\n  Press Enter to exit...")
+        print(f"  Check your internet connection or place {names}")
+        print("  inside the 'binaries/' folder (or install them on your PATH).")
+        _pause_before_exit()
         sys.exit(1)
 
     settings = load_settings()
@@ -51,7 +59,7 @@ def main() -> None:
     except OSError as exc:
         print(f"\n  [ERROR] Could not bind to {HOST}:{PORT} ({exc}).")
         print("  Another instance of PW Lecture Downloader may already be running.")
-        input("\n  Press Enter to exit...")
+        _pause_before_exit()
         sys.exit(1)
 
 

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Dict
 
 APP_NAME = "PW Lecture Downloader"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 HOST = "127.0.0.1"
 PORT = 45678
 
@@ -12,7 +12,7 @@ VALID_QUALITIES = ("best", "1080p", "720p", "480p", "360p")
 
 
 def get_base_dir() -> Path:
-    """Resolve app root cleanly for both source execution and PyInstaller .exe."""
+    """Resolve app root cleanly for both source execution and PyInstaller executable."""
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parent.parent
@@ -35,13 +35,13 @@ def load_settings() -> Dict[str, str]:
             saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
             if isinstance(saved, dict):
                 if saved.get("download_dir"):
-                    defaults["download_dir"] = str(saved["download_dir"])
+                    defaults["download_dir"] = str(Path(str(saved["download_dir"])).expanduser())
                 if saved.get("quality") in VALID_QUALITIES:
                     defaults["quality"] = saved["quality"]
         except (OSError, json.JSONDecodeError):
             pass
 
-    Path(defaults["download_dir"]).mkdir(parents=True, exist_ok=True)
+    Path(defaults["download_dir"]).expanduser().mkdir(parents=True, exist_ok=True)
     return defaults
 
 

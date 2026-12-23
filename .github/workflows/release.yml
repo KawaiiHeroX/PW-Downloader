@@ -39,15 +39,17 @@ jobs:
             --exclude-module doctest `
             run.py
 
-      - name: Fetch official helper binaries for portable bundle
+      - name: Fetch official Windows helper binaries
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python -c "from app.binaries import ensure_binaries; ensure_binaries()"
+          python -c "from app.binaries import ensure_binaries; ensure_binaries(force_local=True)"
 
       - name: Pack browser extensions
         run: |
           python scripts/pack_extensions.py
 
-      - name: Assemble release artifacts and SHA256SUMS
+      - name: Assemble Windows release artifacts
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "releases" | Out-Null
@@ -63,15 +65,95 @@ jobs:
           Compress-Archive -Path "$stage\*" -DestinationPath "releases\pw-downloader-portable.zip" -Force
           Remove-Item -Recurse -Force $stage
 
+      - name: Upload Windows and extension artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-ext
+          path: |
+            releases/pw-downloader-portable.zip
+            releases/pw-downloader-lite.exe
+            releases/pw-extension-chrome.zip
+            releases/pw-extension-firefox-unsigned.zip
 
-          $files = Get-ChildItem "releases" -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | Sort-Object Name
-          $lines = foreach ($f in $files) {
-              $hash = (Get-FileHash -Algorithm SHA256 -Path $f.FullName).Hash.ToLower()
-              "$hash  $($f.Name)"
-          }
-          $lines | Out-File -Encoding ascii "releases\SHA256SUMS.txt"
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Upload workflow artifacts
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Compile pw-downloader (Linux x64)
+        run: |
+          pyinstaller --noconfirm --clean --onefile --console \
+            --name pw-downloader \
+            --exclude-module tkinter \
+            --exclude-module PIL \
+            --exclude-module unittest \
+            --exclude-module pydoc \
+            --exclude-module doctest \
+            run.py
+          chmod +x dist/pw-downloader
+
+      - name: Fetch official Linux x64 helper binaries
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -c "from app.binaries import ensure_binaries; ensure_binaries(force_local=True)"
+          test -x binaries/N_m3u8DL-RE
+          test -x binaries/mp4decrypt
+          test -x binaries/ffmpeg
+
+      - name: Assemble Linux release artifacts
+        run: |
+          mkdir -p releases
+          cp dist/pw-downloader releases/pw-downloader-linux-x64-lite
+          chmod +x releases/pw-downloader-linux-x64-lite
+
+          STAGE="releases/pw-downloader-linux-x64"
+          mkdir -p "${STAGE}/binaries"
+          cp dist/pw-downloader "${STAGE}/pw-downloader"
+          cp binaries/N_m3u8DL-RE "${STAGE}/binaries/"
+          cp binaries/mp4decrypt "${STAGE}/binaries/"
+          cp binaries/ffmpeg "${STAGE}/binaries/"
+          chmod +x "${STAGE}/pw-downloader" "${STAGE}/binaries/"*
+
+          tar -czf releases/pw-downloader-linux-x64-portable.tar.gz -C releases pw-downloader-linux-x64
+          rm -rf "${STAGE}"
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
+            releases/pw-downloader-linux-x64-portable.tar.gz
+            releases/pw-downloader-linux-x64-lite
+
+  publish-release:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: releases
+          merge-multiple: true
+
+      - name: Generate unified SHA256SUMS.txt
+        run: |
+          cd releases
+          LC_ALL=C sha256sum $(ls -1 | grep -v '^SHA256SUMS\.txt$' | sort) > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload combined workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: pw-downloader-release-files
@@ -85,6 +167,8 @@ jobs:
           files: |
             releases/pw-downloader-portable.zip
             releases/pw-downloader-lite.exe
+            releases/pw-downloader-linux-x64-portable.tar.gz
+            releases/pw-downloader-linux-x64-lite
             releases/pw-extension-chrome.zip
             releases/pw-extension-firefox-unsigned.zip
             releases/SHA256SUMS.txt

@@ -1,5 +1,7 @@
 import os
+import shutil
 import subprocess
+import sys
 import threading
 from pathlib import Path
 from typing import Dict, Optional
@@ -68,9 +70,55 @@ def _start_windows_picker(initial_dir: str) -> subprocess.Popen:
     )
 
 
-def _pick_folder_non_windows(initial_dir: str) -> Optional[str]:
-    import tkinter as tk
-    from tkinter import filedialog
+def _start_linux_picker(initial_dir: str) -> Optional[subprocess.Popen]:
+    """Launch native Linux folder dialog (zenity for GTK/GNOME/Xfce, kdialog for KDE)."""
+    zenity = shutil.which("zenity")
+    if zenity:
+        init_arg = initial_dir.rstrip("/") + "/"
+        return subprocess.Popen(
+            [
+                zenity,
+                "--file-selection",
+                "--directory",
+                "--title=Select Lecture Download Folder",
+                f"--filename={init_arg}",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+
+    kdialog = shutil.which("kdialog")
+    if kdialog:
+        return subprocess.Popen(
+            [
+                kdialog,
+                "--getexistingdirectory",
+                initial_dir,
+                "--title",
+                "Select Lecture Download Folder",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+
+    return None
+
+
+def _pick_folder_tkinter(initial_dir: str) -> Optional[str]:
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except Exception as exc:
+        raise RuntimeError(
+            "No native folder picker found. Install 'zenity' (e.g. sudo apt install zenity) "
+            "or type the folder path directly."
+        ) from exc
 
     root = tk.Tk()
     root.withdraw()
@@ -137,17 +185,7 @@ def browse_folder():
     global _browse_state
     current = load_settings()["download_dir"]
 
-    if os.name != "nt":
-        try:
-            selected = _pick_folder_non_windows(current)
-            if not selected:
-                return jsonify({"ok": True, "cancelled": True, "settings": load_settings()})
-            updated = save_settings(download_dir=selected)
-            return jsonify({"ok": True, "cancelled": False, "settings": updated})
-        except Exception as exc:
-            return jsonify({"ok": False, "error": f"Could not open folder picker: {exc}"}), 500
-
-    # Close any stale picker process before opening a fresh one
+    # Close any stale picker process before opening a fresh one (Windows & Linux)
     with _browse_lock:
         if _browse_state is not None:
             _browse_state["superseded"] = True
@@ -157,9 +195,28 @@ def browse_folder():
                     old_proc.terminate()
                 except OSError:
                     pass
-        proc = _start_windows_picker(current)
-        my_state = {"proc": proc, "superseded": False}
-        _browse_state = my_state
+
+        proc: Optional[subprocess.Popen] = None
+        if os.name == "nt":
+            proc = _start_windows_picker(current)
+        elif sys.platform.startswith("linux"):
+            proc = _start_linux_picker(current)
+
+        my_state: Optional[Dict] = None
+        if proc is not None:
+            my_state = {"proc": proc, "superseded": False}
+            _browse_state = my_state
+
+    # Fallback when no native subprocess picker is installed (e.g., source run with tkinter)
+    if proc is None:
+        try:
+            selected = _pick_folder_tkinter(current)
+            if not selected:
+                return jsonify({"ok": True, "cancelled": True, "settings": load_settings()})
+            updated = save_settings(download_dir=selected)
+            return jsonify({"ok": True, "cancelled": False, "settings": updated})
+        except Exception as exc:
+            return jsonify({"ok": False, "error": f"Could not open folder picker: {exc}"}), 500
 
     try:
         stdout, stderr = proc.communicate(timeout=300)
@@ -172,10 +229,14 @@ def browse_folder():
             if _browse_state is my_state:
                 _browse_state = None
 
-    if my_state["superseded"]:
+    if my_state is not None and my_state["superseded"]:
         return jsonify({"ok": True, "cancelled": True, "settings": load_settings()})
 
     if proc.returncode != 0:
+        # zenity returns 1 (cancel) or 5 (timeout), kdialog returns 1 (cancel)
+        # even when harmless GTK/Qt warnings appear on stderr
+        if os.name != "nt" and proc.returncode in (1, 5):
+            return jsonify({"ok": True, "cancelled": True, "settings": load_settings()})
         err = (stderr or "").strip()
         if not err:
             return jsonify({"ok": True, "cancelled": True, "settings": load_settings()})
@@ -194,11 +255,23 @@ def browse_folder():
 
 @app.route("/open-folder", methods=["POST"])
 def open_folder():
-    folder = Path(load_settings()["download_dir"])
+    folder = Path(load_settings()["download_dir"]).expanduser()
     folder.mkdir(parents=True, exist_ok=True)
     try:
         if os.name == "nt":
             os.startfile(str(folder))
+        elif sys.platform.startswith("linux"):
+            opener = shutil.which("xdg-open")
+            if not opener:
+                return jsonify({"ok": False, "error": "xdg-open not found. Install 'xdg-utils'."}), 500
+            subprocess.Popen(
+                [opener, str(folder)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        else:
+            return jsonify({"ok": False, "error": f"Opening folders is not supported on {sys.platform}."}), 501
         return jsonify({"ok": True, "path": str(folder)})
     except OSError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 500

@@ -6,9 +6,9 @@
 
 **Personal Offline Lecture Archiver for Students with Unreliable Internet**
 
-[![Latest Release](https://img.shields.io/github/v/release/KawaiiHeroX/pw-downloader?style=for-the-badge&logo=github&color=2563eb)](https://github.com/KawaiiHeroX/pw-downloader/releases/latest) [![Platform: Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-guide-1-for-users-pre-built-exe--1-click-install) [![Firefox Add-on](https://img.shields.io/badge/Firefox-Signed%20.XPI-FF7139?style=for-the-badge&logo=firefox-browser&logoColor=white)](#-for-firefox-1-click-signed-add-on) [![Chrome / Edge](https://img.shields.io/badge/Chrome%20%2F%20Edge-MV3%20Extension-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](#-for-chrome--edge--brave-unpacked) [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=for-the-badge)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/KawaiiHeroX/PW-Downloader?style=for-the-badge&logo=github&color=2563eb)](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest) [![Platform: Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-for-windows) [![Platform: Linux](https://img.shields.io/badge/Linux-x64%20%2F%20Source-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#-for-linux-x64) [![Firefox Add-on](https://img.shields.io/badge/Firefox-Signed%20.XPI-FF7139?style=for-the-badge&logo=firefox-browser&logoColor=white)](#-for-firefox-1-click-signed-add-on) [![Chrome / Edge](https://img.shields.io/badge/Chrome%20%2F%20Edge-MV3%20Extension-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](#-for-chrome--edge--brave-unpacked) [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=for-the-badge)](LICENSE)
 
-[⚠️ Disclaimer](#%EF%B8%8F-important-disclaimer) • [✨ Features](#-features) • [🚀 User Guide](#-guide-1-for-users-pre-built-exe--1-click-install) • [🛠️ Build Yourself](#%EF%B8%8F-guide-2-for-developers-run-from-source--build-exe) • [❓ FAQ](#-troubleshooting--faq) • [🔒 Privacy](PRIVACY.md)
+[⚠️ Disclaimer](#%EF%B8%8F-important-disclaimer) • [✨ Features](#-features) • [🚀 User Guide](#-guide-1-for-users-pre-built-apps--1-click-install) • [🛠️ Build Yourself](#%EF%B8%8F-guide-2-for-developers-run-from-source--build) • [❓ FAQ](#-troubleshooting--faq) • [🔒 Privacy](PRIVACY.md)
 
 </div>
 
@@ -33,23 +33,25 @@
 | 🎞️ **Clean MP4 Output** | Pick **Best**, **1080p**, **720p**, **480p**, or **360p** and save clean, phone-ready `.mp4` files with zero leftover temporary files. |
 | 📋 **1-at-a-Time Queue** | Queue multiple lectures in a row. Downloads run sequentially so your bandwidth isn't split across simultaneous streams. |
 | 🔄 **Automatic Session Refresh** | Keeps queued and long-running downloads active on slow connections without needing manual intervention. |
-| 💾 **Remembers Your Settings** | Native Windows folder picker with persistent memory for both your download directory and preferred quality across restarts. |
+| 💾 **Remembers Your Settings** | Native OS folder picker (Windows & Linux) with persistent memory for both your download directory and preferred quality across restarts. |
 | 📊 **Live Progress Everywhere** | Real-time percentage, download speed (`MB/s`), and status updates displayed in both the extension popup and companion app. |
 | 🔒 **100% Local & Open Source** | Runs strictly on your local machine with zero analytics or tracking, plus transparent GitHub Actions builds with `SHA256SUMS.txt`. |
 
 ---
 
-## 🚀 Guide 1: For Users (Pre-Built `.exe` & 1-Click Install)
+## 🚀 Guide 1: For Users (Pre-Built Apps & 1-Click Install)
 
-No Python or coding knowledge needed. Head to the **[Latest Release Page](https://github.com/KawaiiHeroX/pw-downloader/releases/latest)** and follow these 3 quick steps.
+No Python or coding knowledge needed. Head to the **[Latest Release Page](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest)** and follow these 3 quick steps.
 
 ### Step 1 — Install the Browser Extension
+
+*(Works identically on both Windows and Linux.)*
 
 #### 🦊 For Firefox (1-Click Signed Add-on)
 
 ![Firefox](https://img.shields.io/badge/Firefox-Mozilla%20AMO%20Signed-FF7139?style=flat-square&logo=firefox-browser&logoColor=white)
 
-1. Go to **[Releases](https://github.com/KawaiiHeroX/pw-downloader/releases/latest)** and download **`pw-extension-firefox.xpi`**.
+1. Go to **[Releases](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest)** and download **`pw-extension-firefox.xpi`**.
 2. **Drag and drop** the `.xpi` file directly onto any open Firefox window.
    * *(Alternative: Open `about:addons` → click the ⚙️ gear icon → **Install Add-on From File...** → select `pw-extension-firefox.xpi`.)*
 3. Click **Add** when prompted. The extension is officially signed via Mozilla AMO and stays installed permanently.
@@ -58,7 +60,7 @@ No Python or coding knowledge needed. Head to the **[Latest Release Page](https:
 
 ![Chrome](https://img.shields.io/badge/Chrome-Load%20Unpacked-4285F4?style=flat-square&logo=googlechrome&logoColor=white) ![Edge](https://img.shields.io/badge/Edge-Load%20Unpacked-0078D7?style=flat-square&logo=microsoftedge&logoColor=white) ![Brave](https://img.shields.io/badge/Brave-Load%20Unpacked-FB542B?style=flat-square&logo=brave&logoColor=white)
 
-1. Go to **[Releases](https://github.com/KawaiiHeroX/pw-downloader/releases/latest)** and download **`pw-extension-chrome.zip`**.
+1. Go to **[Releases](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest)** and download **`pw-extension-chrome.zip`**.
 2. Extract the `.zip` to a permanent folder on your PC *(do not delete this folder later)*.
 3. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
 4. Toggle **Developer mode** ON in the top-right corner.
@@ -66,19 +68,41 @@ No Python or coding knowledge needed. Head to the **[Latest Release Page](https:
 
 ---
 
-### Step 2 — Download & Run `pw-downloader.exe`
+### Step 2 — Download & Run the Companion App
 
-From the same **[Releases Page](https://github.com/KawaiiHeroX/pw-downloader/releases/latest)**, download **one** of the following:
+#### 🪟 For Windows
+
+From the **[Releases Page](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest)**, download **one** of the following:
 
 | Download Option | Best For | What's Inside |
 | :--- | :--- | :--- |
 | 📦 **`pw-downloader-portable.zip`** *(Recommended)* | Beginners / Instant Start | `pw-downloader.exe` + pre-bundled `N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`. Just unzip and double-click. |
-| ⚡ **`pw-downloader-lite.exe`** | Smallest Download (\~15 MB) | Standalone `.exe` that automatically downloads the 3 helper binaries into `binaries/` on first launch. |
+| ⚡ **`pw-downloader-lite.exe`** | Smallest Download (~15 MB) | Standalone `.exe` that automatically downloads the 3 helper binaries into `binaries/` on first launch. |
 
-1. Double-click **`pw-downloader.exe`**.
+1. Unzip `pw-downloader-portable.zip` (if using Portable) and double-click **`pw-downloader.exe`**.
 2. Keep the console window open — once you see **`Listening to the Extension`**, you are ready to download.
 
 > **Windows SmartScreen Notice:** Because this is an unsigned open-source `.exe`, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**. Every release binary is compiled directly from this public repository via GitHub Actions and includes `SHA256SUMS.txt` for verification.
+
+#### 🐧 For Linux (x64)
+
+From the **[Releases Page](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest)**, download **one** of the following:
+
+| Download Option | Best For | What's Inside |
+| :--- | :--- | :--- |
+| 📦 **`pw-downloader-linux-x64-portable.tar.gz`** *(Recommended)* | Instant Start | `pw-downloader` + pre-bundled Linux `N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`. |
+| ⚡ **`pw-downloader-linux-x64-lite`** | Smallest Download (~15 MB) | Standalone binary that reuses system `PATH` binaries or auto-downloads any missing ones into `binaries/` on first launch. |
+
+```bash
+# If using the portable bundle:
+tar -xzf pw-downloader-linux-x64-portable.tar.gz
+cd pw-downloader-linux-x64
+./pw-downloader
+```
+
+*(If using Lite: `chmod +x pw-downloader-linux-x64-lite && ./pw-downloader-linux-x64-lite`.)*
+
+> **Optional Desktop Utilities:** For the popup's **Browse** and **Open** folder buttons on Linux, make sure `zenity` (GTK/GNOME/Xfce) or `kdialog` (KDE) and `xdg-utils` are installed (most desktop distros include these by default; on Debian/Ubuntu/Kali: `sudo apt install zenity xdg-utils`).
 
 ---
 
@@ -94,30 +118,46 @@ From the same **[Releases Page](https://github.com/KawaiiHeroX/pw-downloader/rel
 
 ---
 
-## 🛠️ Guide 2: For Developers (Run From Source & Build `.exe`)
+## 🛠️ Guide 2: For Developers (Run From Source & Build)
 
 Prefer running directly from Python source or compiling your own executable?
 
 ### Prerequisites
 
-* **Windows 10 / 11**
+* **Windows 10 / 11** or **Linux** (Ubuntu / Debian / Kali / Arch / Fedora)
 * **Python 3.10+** added to `PATH`
 * **Git**
+* *(Linux only, optional)* `python3-venv`, `zenity` (or `kdialog`), and `xdg-utils`
 
 ### 1. Clone & Run From Source
 
+#### 🪟 Windows (CMD / PowerShell)
+
 ```cmd
-git clone https://github.com/KawaiiHeroX/pw-downloader.git
-cd pw-downloader
+git clone https://github.com/KawaiiHeroX/PW-Downloader.git
+cd PW-Downloader
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 python run.py
 ```
 
-On first launch, the app automatically downloads the required helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`.
+#### 🐧 Linux
 
-### 2. Build Your Own `pw-downloader.exe`
+```bash
+git clone https://github.com/KawaiiHeroX/PW-Downloader.git
+cd PW-Downloader
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python3 run.py
+```
+
+On first launch, the app automatically downloads any missing helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`. On Linux, any helper already installed on your system `PATH` (such as `ffmpeg` or AUR packages) is reused automatically.
+
+### 2. Build Your Own Executable
+
+#### 🪟 Windows (`pw-downloader.exe`)
 
 Run the included build script (it automatically creates `.venv` if missing, installs PyInstaller, and embeds `assets\app.ico`):
 
@@ -127,14 +167,25 @@ scripts\build_exe.bat
 
 * **Output:** `dist\pw-downloader.exe`
 
-### 3. Pack the Browser Extensions
+#### 🐧 Linux (`pw-downloader`)
 
-```cmd
-python scripts\pack_extensions.py
+```bash
+chmod +x scripts/build_linux.sh
+./scripts/build_linux.sh
 ```
 
-* **Chrome / Edge / Brave:** `releases\pw-extension-chrome.zip`
-* **Firefox (unsigned):** `releases\pw-extension-firefox-unsigned.zip`
+* **Output:** `dist/pw-downloader`
+
+### 3. Pack the Browser Extensions
+
+```bash
+python scripts/pack_extensions.py
+```
+
+*(Use `python3` on Linux if `python` is not aliased.)*
+
+* **Chrome / Edge / Brave:** `releases/pw-extension-chrome.zip`
+* **Firefox (unsigned):** `releases/pw-extension-firefox-unsigned.zip`
 
 ---
 
@@ -142,11 +193,11 @@ python scripts\pack_extensions.py
 
 ```text
 pw-downloader/
-├── app/                     # Local Python companion app
+├── app/                     # Cross-platform Python companion app (Windows & Linux)
 ├── assets/                  # Application icons & resources
 ├── extension/               # Shared Chrome/Edge & Firefox browser extension
-├── scripts/                 # Local build & extension packaging scripts
-├── .github/workflows/       # Automated GitHub Actions release pipeline
+├── scripts/                 # Build scripts (build_exe.bat, build_linux.sh, pack_extensions.py)
+├── .github/workflows/       # Automated Windows + Linux GitHub Actions release pipeline
 ├── PRIVACY.md               # Local-only zero-telemetry privacy policy
 ├── requirements.txt
 ├── run.py
@@ -159,7 +210,7 @@ pw-downloader/
 
 <details> <summary><strong>🔴 Popup says "App Offline"</strong></summary>
 
-Make sure `pw-downloader.exe` (or `python run.py`) is currently running and shows the ready status in the console. If the app fails to start, close any duplicate `pw-downloader.exe` process in Task Manager and relaunch it. </details>
+Make sure `pw-downloader.exe` (Windows), `./pw-downloader` (Linux), or `python run.py` is currently running and shows the ready status in the console. If the app fails to start, close any duplicate `pw-downloader` process and relaunch it. </details>
 
 <details> <summary><strong>🟡 Badge does not turn "RDY"</strong></summary>
 
@@ -171,7 +222,7 @@ This is normal behavior. For queued or slower downloads, the extension occasiona
 
 <details> <summary><strong>📁 The extension popup closes when I click "Browse"</strong></summary>
 
-This is normal browser behavior whenever a native Windows folder dialog takes focus. Simply pick your folder and click **OK** — your new path is saved automatically and will appear the next time you open the popup. </details>
+This is normal browser behavior whenever a native OS folder dialog takes focus. Simply pick your folder and click **OK** — your new path is saved automatically and will appear the next time you open the popup. On Linux, if no dialog opens, install `zenity` (`sudo apt install zenity`) or type the folder path directly. </details>
 
 ---
 
