@@ -1,9 +1,11 @@
 const ext = typeof browser !== "undefined" ? browser : chrome;
 const API_BASE = "http://127.0.0.1:45678";
+const QUEUE_ALARM_NAME = "pw_queue_watch";
 
 const refreshTabs = new Map();
 const tabQueues = new Map(); 
 let activeRefreshJobId = null;
+let activePendingRefresh = null;
 let queueWatchTimer = null;
 
 function tabKey(tabId) {
@@ -85,6 +87,7 @@ function cleanupRefreshTab(tabId, closeTab = true) {
 
 async function startBackgroundRefresh(pending) {
   if (!pending || !pending.job_id || !pending.page_url) return;
+  activePendingRefresh = pending;
   if (activeRefreshJobId === pending.job_id) return;
 
   activeRefreshJobId = pending.job_id;
@@ -101,7 +104,7 @@ async function startBackgroundRefresh(pending) {
       if (activeRefreshJobId === pending.job_id) {
         activeRefreshJobId = null;
       }
-    }, 22000);
+    }, 40000);
 
     refreshTabs.set(created.id, {
       jobId: pending.job_id,
@@ -113,8 +116,22 @@ async function startBackgroundRefresh(pending) {
   }
 }
 
+function stopQueueWatcher() {
+  if (queueWatchTimer) {
+    clearInterval(queueWatchTimer);
+    queueWatchTimer = null;
+  }
+  if (ext.alarms) {
+    ext.alarms.clear(QUEUE_ALARM_NAME).catch(() => {});
+  }
+}
+
 async function checkQueueRefresh() {
   try {
+    // Keep MV3 service worker alive while actively watching downloads
+    if (ext.runtime && ext.runtime.getPlatformInfo) {
+      ext.runtime.getPlatformInfo().catch(() => {});
+    }
     const resp = await fetch(`${API_BASE}/status`);
     const data = await resp.json();
     if (!data || !data.ok) return;
@@ -123,17 +140,16 @@ async function checkQueueRefresh() {
       await startBackgroundRefresh(data.pending_refresh);
     } else if (refreshTabs.size === 0) {
       activeRefreshJobId = null;
+      activePendingRefresh = null;
     }
 
     const busy = Boolean(data.current) || (data.queue && data.queue.length > 0);
-    if (!busy && refreshTabs.size === 0 && queueWatchTimer) {
-      clearInterval(queueWatchTimer);
-      queueWatchTimer = null;
+    if (!busy && refreshTabs.size === 0) {
+      stopQueueWatcher();
     }
   } catch (_) {
-    if (queueWatchTimer && refreshTabs.size === 0) {
-      clearInterval(queueWatchTimer);
-      queueWatchTimer = null;
+    if (refreshTabs.size === 0) {
+      stopQueueWatcher();
     }
   }
 }
@@ -142,7 +158,20 @@ function ensureQueueWatcher() {
   if (!queueWatchTimer) {
     queueWatchTimer = setInterval(checkQueueRefresh, 2000);
   }
+  if (ext.alarms) {
+    try {
+      ext.alarms.create(QUEUE_ALARM_NAME, { periodInMinutes: 0.5 });
+    } catch (_) {}
+  }
   checkQueueRefresh();
+}
+
+if (ext.alarms && ext.alarms.onAlarm) {
+  ext.alarms.onAlarm.addListener((alarm) => {
+    if (alarm && alarm.name === QUEUE_ALARM_NAME) {
+      ensureQueueWatcher();
+    }
+  });
 }
 
 ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -159,9 +188,9 @@ ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const newUrl = message.payload && message.payload.url;
     if (!newUrl) return;
 
+    const incomingId = videoIdFromMpd(newUrl);
     const pending = refreshTabs.get(tabId);
     if (pending) {
-      const incomingId = videoIdFromMpd(newUrl);
       if (pending.videoId && incomingId && pending.videoId !== incomingId) {
         return;
       }
@@ -175,9 +204,33 @@ ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
         .finally(() => {
           if (activeRefreshJobId === pending.jobId) {
             activeRefreshJobId = null;
+            activePendingRefresh = null;
           }
         });
       return;
+    }
+
+    // Also fulfill a pending refresh if the user manually reloaded the lecture tab
+    if (activePendingRefresh && activePendingRefresh.job_id) {
+      const wantId = activePendingRefresh.video_id || "";
+      if (!wantId || !incomingId || wantId === incomingId) {
+        const jobId = activePendingRefresh.job_id;
+        for (const [rtabId, entry] of refreshTabs.entries()) {
+          if (entry.jobId === jobId) cleanupRefreshTab(rtabId, true);
+        }
+        fetch(`${API_BASE}/refresh-job`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ job_id: jobId, mpd_url: newUrl, keys: [] }),
+        })
+          .catch(() => {})
+          .finally(() => {
+            if (activeRefreshJobId === jobId) {
+              activeRefreshJobId = null;
+              activePendingRefresh = null;
+            }
+          });
+      }
     }
 
     withTabLock(tabId, async () => {

@@ -137,8 +137,78 @@ jobs:
             releases/pw-downloader-linux-x64-portable.tar.gz
             releases/pw-downloader-linux-x64-lite
 
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-latest
+          - arch: x64
+            runner: macos-26-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Compile pw-downloader (macOS ${{ matrix.arch }})
+        run: |
+          pyinstaller --noconfirm --clean --onefile --console \
+            --name pw-downloader \
+            --exclude-module tkinter \
+            --exclude-module PIL \
+            --exclude-module unittest \
+            --exclude-module pydoc \
+            --exclude-module doctest \
+            run.py
+          chmod +x dist/pw-downloader
+
+      - name: Fetch official macOS ${{ matrix.arch }} helper binaries
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -c "from app.binaries import ensure_binaries; ensure_binaries(force_local=True)"
+          test -x binaries/N_m3u8DL-RE
+          test -x binaries/mp4decrypt
+          test -x binaries/ffmpeg
+
+      - name: Assemble macOS ${{ matrix.arch }} release artifacts
+        run: |
+          mkdir -p releases
+          cp dist/pw-downloader "releases/pw-downloader-macos-${{ matrix.arch }}-lite"
+          chmod +x "releases/pw-downloader-macos-${{ matrix.arch }}-lite"
+
+          STAGE="releases/pw-downloader-macos-${{ matrix.arch }}"
+          mkdir -p "${STAGE}/binaries"
+          cp dist/pw-downloader "${STAGE}/pw-downloader"
+          cp binaries/N_m3u8DL-RE "${STAGE}/binaries/"
+          cp binaries/mp4decrypt "${STAGE}/binaries/"
+          cp binaries/ffmpeg "${STAGE}/binaries/"
+          chmod +x "${STAGE}/pw-downloader" "${STAGE}/binaries/"*
+
+          tar -czf "releases/pw-downloader-macos-${{ matrix.arch }}-portable.tar.gz" -C releases "pw-downloader-macos-${{ matrix.arch }}"
+          rm -rf "${STAGE}"
+
+      - name: Upload macOS ${{ matrix.arch }} artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: |
+            releases/pw-downloader-macos-${{ matrix.arch }}-portable.tar.gz
+            releases/pw-downloader-macos-${{ matrix.arch }}-lite
+
   publish-release:
-    needs: [build-windows, build-linux]
+    needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-24.04
     steps:
       - name: Download build artifacts
@@ -169,6 +239,10 @@ jobs:
             releases/pw-downloader-lite.exe
             releases/pw-downloader-linux-x64-portable.tar.gz
             releases/pw-downloader-linux-x64-lite
+            releases/pw-downloader-macos-arm64-portable.tar.gz
+            releases/pw-downloader-macos-arm64-lite
+            releases/pw-downloader-macos-x64-portable.tar.gz
+            releases/pw-downloader-macos-x64-lite
             releases/pw-extension-chrome.zip
             releases/pw-extension-firefox-unsigned.zip
             releases/SHA256SUMS.txt

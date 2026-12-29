@@ -33,7 +33,7 @@
 | 🎞️ **Clean MP4 Output** | Pick **Best**, **1080p**, **720p**, **480p**, or **360p** and save clean, phone-ready `.mp4` files with zero leftover temporary files. |
 | 📋 **1-at-a-Time Queue** | Queue multiple lectures in a row. Downloads run sequentially so your bandwidth isn't split across simultaneous streams. |
 | 🔄 **Automatic Session Refresh** | Keeps queued and long-running downloads active on slow connections without needing manual intervention. |
-| 💾 **Remembers Your Settings** | Native OS folder picker (Windows & Linux) with persistent memory for both your download directory and preferred quality across restarts. |
+| 💾 **Remembers Your Settings** | Native OS folder picker (Windows, macOS & Linux) with persistent memory for both your download directory and preferred quality across restarts. |
 | 📊 **Live Progress Everywhere** | Real-time percentage, download speed (`MB/s`), and status updates displayed in both the extension popup and companion app. |
 | 🔒 **100% Local & Open Source** | Runs strictly on your local machine with zero analytics or tracking, plus transparent GitHub Actions builds with `SHA256SUMS.txt`. |
 
@@ -45,7 +45,7 @@ No Python or coding knowledge needed. Head to the **[Latest Release Page](https:
 
 ### Step 1 — Install the Browser Extension
 
-*(Works identically on both Windows and Linux.)*
+*(Works identically on Windows, macOS, and Linux.)*
 
 #### 🦊 For Firefox (1-Click Signed Add-on)
 
@@ -83,6 +83,27 @@ From the **[Releases Page](https://github.com/KawaiiHeroX/PW-Downloader/releases
 2. Keep the console window open — once you see **`Listening to the Extension`**, you are ready to download.
 
 > **Windows SmartScreen Notice:** Because this is an unsigned open-source `.exe`, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**. Every release binary is compiled directly from this public repository via GitHub Actions and includes `SHA256SUMS.txt` for verification.
+
+#### 🍎 For macOS (Apple Silicon & Intel)
+
+From the **[Releases Page](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest)**, pick the build for your Mac (`arm64` for Apple Silicon M1/M2/M3/M4+, or `x64` for Intel):
+
+| Download Option | Best For | What's Inside |
+| :--- | :--- | :--- |
+| 📦 **`pw-downloader-macos-<arch>-portable.tar.gz`** *(Recommended)* | Instant Start | `pw-downloader` + pre-bundled macOS `N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`. |
+| ⚡ **`pw-downloader-macos-<arch>-lite`** | Smallest Download (~15 MB) | Standalone binary that reuses Homebrew/`PATH` binaries or auto-downloads any missing ones into `binaries/` on first launch. |
+
+```bash
+# If using the portable bundle (replace arm64 with x64 on Intel Macs):
+tar -xzf pw-downloader-macos-arm64-portable.tar.gz
+cd pw-downloader-macos-arm64
+xattr -cr .
+./pw-downloader
+```
+
+*(If using Lite: `chmod +x pw-downloader-macos-arm64-lite && xattr -d com.apple.quarantine pw-downloader-macos-arm64-lite && ./pw-downloader-macos-arm64-lite`.)*
+
+> **macOS Gatekeeper Notice:** Because this is an unsigned open-source binary, macOS may block it until you remove the quarantine attribute with `xattr -cr .` (or approve it in **System Settings → Privacy & Security**). Native Finder folder picking (`osascript`) and opening (`open`) work out of the box.
 
 #### 🐧 For Linux (x64)
 
@@ -124,7 +145,7 @@ Prefer running directly from Python source or compiling your own executable?
 
 ### Prerequisites
 
-* **Windows 10 / 11** or **Linux** (Ubuntu / Debian / Kali / Arch / Fedora)
+* **Windows 10 / 11**, **macOS** (Apple Silicon or Intel), or **Linux** (Ubuntu / Debian / Kali / Arch / Fedora)
 * **Python 3.10+** added to `PATH`
 * **Git**
 * *(Linux only, optional)* `python3-venv`, `zenity` (or `kdialog`), and `xdg-utils`
@@ -142,7 +163,7 @@ pip install -r requirements.txt
 python run.py
 ```
 
-#### 🐧 Linux
+#### 🍎 macOS / 🐧 Linux
 
 ```bash
 git clone https://github.com/KawaiiHeroX/PW-Downloader.git
@@ -153,7 +174,7 @@ pip install -r requirements.txt
 python3 run.py
 ```
 
-On first launch, the app automatically downloads any missing helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`. On Linux, any helper already installed on your system `PATH` (such as `ffmpeg` or AUR packages) is reused automatically.
+On first launch, the app automatically downloads any missing helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`. On macOS and Linux, any helper already installed on your system `PATH` (or Homebrew `/opt/homebrew/bin` & `/usr/local/bin` on macOS, e.g. `brew install ffmpeg bento4`) is reused automatically.
 
 ### 2. Build Your Own Executable
 
@@ -166,6 +187,15 @@ scripts\build_exe.bat
 ```
 
 * **Output:** `dist\pw-downloader.exe`
+
+#### 🍎 macOS (`pw-downloader`)
+
+```bash
+chmod +x scripts/build_macos.sh
+./scripts/build_macos.sh
+```
+
+* **Output:** `dist/pw-downloader`
 
 #### 🐧 Linux (`pw-downloader`)
 
@@ -193,11 +223,11 @@ python scripts/pack_extensions.py
 
 ```text
 pw-downloader/
-├── app/                     # Cross-platform Python companion app (Windows & Linux)
+├── app/                     # Cross-platform Python companion app (Windows, macOS & Linux)
 ├── assets/                  # Application icons & resources
 ├── extension/               # Shared Chrome/Edge & Firefox browser extension
-├── scripts/                 # Build scripts (build_exe.bat, build_linux.sh, pack_extensions.py)
-├── .github/workflows/       # Automated Windows + Linux GitHub Actions release pipeline
+├── scripts/                 # Build scripts (build_exe.bat, build_macos.sh, build_linux.sh, pack_extensions.py)
+├── .github/workflows/       # Automated Windows + macOS + Linux GitHub Actions release pipeline
 ├── PRIVACY.md               # Local-only zero-telemetry privacy policy
 ├── requirements.txt
 ├── run.py
@@ -210,7 +240,7 @@ pw-downloader/
 
 <details> <summary><strong>🔴 Popup says "App Offline"</strong></summary>
 
-Make sure `pw-downloader.exe` (Windows), `./pw-downloader` (Linux), or `python run.py` is currently running and shows the ready status in the console. If the app fails to start, close any duplicate `pw-downloader` process and relaunch it. </details>
+Make sure `pw-downloader.exe` (Windows), `./pw-downloader` (macOS / Linux), or `python3 run.py` is currently running and shows the ready status in the console. If the app fails to start, close any duplicate `pw-downloader` process and relaunch it. </details>
 
 <details> <summary><strong>🟡 Badge does not turn "RDY"</strong></summary>
 

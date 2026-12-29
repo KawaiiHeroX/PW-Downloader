@@ -3,6 +3,7 @@ import os
 import platform
 import shutil
 import stat
+import subprocess
 import sys
 import tarfile
 import zipfile
@@ -15,13 +16,17 @@ from app.config import APP_VERSION, BINARIES_DIR
 
 IS_WINDOWS = os.name == "nt"
 IS_LINUX = sys.platform.startswith("linux")
+IS_MACOS = sys.platform == "darwin"
 
 BENTO4_WIN_X64_URL = "https://www.bok.net/Bento4/binaries/Bento4-SDK-1-6-0-641.x86_64-microsoft-win32.zip"
 BENTO4_LINUX_X64_URL = "https://www.bok.net/Bento4/binaries/Bento4-SDK-1-6-0-641.x86_64-unknown-linux.zip"
+BENTO4_MACOS_URL = "https://www.bok.net/Bento4/binaries/Bento4-SDK-1-6-0-639.universal-apple-macosx.zip"
 
 FFMPEG_WIN_X64_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
 FFMPEG_LINUX_X64_URL = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
 FFMPEG_LINUX_ARM64_URL = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-gpl.tar.xz"
+FFMPEG_MACOS_ARM64_URL = "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/snapshot/ffmpeg.zip"
+FFMPEG_MACOS_X64_URL = "https://evermeet.cx/ffmpeg/getrelease/ffmpeg/zip"
 
 NM3U8_RELEASES_API = "https://api.github.com/repos/nilaoda/N_m3u8DL-RE/releases"
 
@@ -30,6 +35,11 @@ _PATH_CANDIDATES: Dict[str, Tuple[str, ...]] = {
     "mp4decrypt": ("mp4decrypt",),
     "ffmpeg": ("ffmpeg",),
 }
+
+_MACOS_EXTRA_BIN_DIRS: Tuple[Path, ...] = (
+    Path("/opt/homebrew/bin"),
+    Path("/usr/local/bin"),
+)
 
 
 def _request_headers(github_api: bool = False) -> Dict[str, str]:
@@ -50,10 +60,28 @@ def _detect_arch() -> str:
     return machine
 
 
+def _clear_macos_quarantine(path: Path) -> None:
+    if not IS_MACOS or not path.exists():
+        return
+    xattr = shutil.which("xattr") or "/usr/bin/xattr"
+    if not Path(xattr).exists():
+        return
+    try:
+        subprocess.run(
+            [xattr, "-d", "com.apple.quarantine", str(path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    except OSError:
+        pass
+
+
 def _make_executable(path: Path) -> None:
     if not IS_WINDOWS and path.exists():
         mode = path.stat().st_mode
         path.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        _clear_macos_quarantine(path)
 
 
 def expected_binary_names() -> Dict[str, str]:
@@ -76,11 +104,16 @@ def _find_on_path(key: str) -> Optional[Path]:
         found = shutil.which(candidate)
         if found:
             return Path(found)
+        if IS_MACOS:
+            for extra_dir in _MACOS_EXTRA_BIN_DIRS:
+                probe = extra_dir / candidate
+                if probe.is_file() and os.access(probe, os.X_OK):
+                    return probe
     return None
 
 
 def get_binary_paths() -> Dict[str, Path]:
-    """Resolve each helper binary, preferring local binaries/ then system PATH on Linux."""
+    """Resolve each helper binary, preferring local binaries/ then system PATH on macOS/Linux."""
     resolved: Dict[str, Path] = {}
     for key, local_path in get_local_binary_paths().items():
         if local_path.exists():
@@ -101,6 +134,10 @@ def _find_nm3u8_archive_url() -> str:
         token = f"linux-{arch}"
         suffix = ".tar.gz"
         label = f"Linux {arch}"
+    elif IS_MACOS:
+        token = f"osx-{arch}"
+        suffix = ".tar.gz"
+        label = f"macOS {arch}"
     else:
         raise RuntimeError(f"Unsupported OS for automatic N_m3u8DL-RE download: {sys.platform}")
 
@@ -123,9 +160,12 @@ def _get_bento4_url() -> str:
         return BENTO4_WIN_X64_URL
     if IS_LINUX and arch == "x64":
         return BENTO4_LINUX_X64_URL
+    if IS_MACOS and arch in ("arm64", "x64"):
+        return BENTO4_MACOS_URL
+    hint = "brew install bento4" if IS_MACOS else "your package manager"
     raise RuntimeError(
         f"No prebuilt mp4decrypt binary for {sys.platform} ({arch}). "
-        "Install Bento4/mp4decrypt via your package manager or place 'mp4decrypt' in binaries/."
+        f"Install Bento4/mp4decrypt via {hint} or place 'mp4decrypt' in binaries/."
     )
 
 
@@ -137,9 +177,14 @@ def _get_ffmpeg_url() -> str:
         return FFMPEG_LINUX_X64_URL
     if IS_LINUX and arch == "arm64":
         return FFMPEG_LINUX_ARM64_URL
+    if IS_MACOS and arch == "arm64":
+        return FFMPEG_MACOS_ARM64_URL
+    if IS_MACOS and arch == "x64":
+        return FFMPEG_MACOS_X64_URL
+    hint = "brew install ffmpeg" if IS_MACOS else "sudo apt install ffmpeg"
     raise RuntimeError(
         f"No prebuilt FFmpeg binary for {sys.platform} ({arch}). "
-        "Install ffmpeg via your package manager (e.g. sudo apt install ffmpeg)."
+        f"Install ffmpeg via your package manager (e.g. {hint})."
     )
 
 
@@ -184,8 +229,9 @@ def _write_stream_atomic(src_stream, dest_path: Path) -> None:
 
 def _extract_binary(archive_bytes: bytes, source_url: str, target_name: str, dest_path: Path) -> None:
     target_lower = target_name.lower()
+    is_zip = source_url.lower().endswith(".zip") or zipfile.is_zipfile(io.BytesIO(archive_bytes))
 
-    if source_url.lower().endswith(".zip"):
+    if is_zip:
         with zipfile.ZipFile(io.BytesIO(archive_bytes)) as zf:
             for info in zf.infolist():
                 if not info.is_dir() and Path(info.filename).name.lower() == target_lower:
@@ -208,8 +254,8 @@ def _extract_binary(archive_bytes: bytes, source_url: str, target_name: str, des
 def ensure_binaries(force_local: bool = False) -> Dict[str, Path]:
     """
     Ensure all 3 helper binaries are available.
-    - Checks local binaries/ first (and enforces +x on Linux).
-    - On Linux, reuses binaries already in system PATH unless force_local=True.
+    - Checks local binaries/ first (and enforces +x on macOS/Linux).
+    - On macOS/Linux, reuses binaries already in system PATH unless force_local=True.
     - Downloads any remaining missing binaries into binaries/.
     """
     BINARIES_DIR.mkdir(parents=True, exist_ok=True)
@@ -236,7 +282,12 @@ def ensure_binaries(force_local: bool = False) -> Dict[str, Path]:
 
     if _needs_download("ffmpeg"):
         url = _get_ffmpeg_url()
-        label = "FFmpeg (essentials)" if IS_WINDOWS else "FFmpeg (static Linux)"
+        if IS_WINDOWS:
+            label = "FFmpeg (essentials)"
+        elif IS_MACOS:
+            label = "FFmpeg (static macOS)"
+        else:
+            label = "FFmpeg (static Linux)"
         raw = _download_bytes(url, label)
         _extract_binary(raw, url, names["ffmpeg"], local_paths["ffmpeg"])
 
