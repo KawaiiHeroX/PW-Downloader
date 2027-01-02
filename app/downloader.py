@@ -9,10 +9,10 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
-from app.binaries import get_binary_paths
+from app.binaries import ensure_youtube_binaries, get_binary_paths
 from app.config import LOGS_DIR
 
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;?]*[a-zA-Z]")
@@ -30,6 +30,25 @@ PROGRESS_ROW_RE = re.compile(
 )
 
 SIZE_RE = re.compile(r"^([\d.]+)\s*(GB|MB|KB|B)", re.IGNORECASE)
+PCT_NUM_RE = re.compile(r"(\d+(?:\.\d+)?)")
+
+YOUTUBE_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "youtu.be",
+    "www.youtu.be",
+    "youtube-nocookie.com",
+    "www.youtube-nocookie.com",
+}
+
+
+def is_youtube_url(url: str) -> bool:
+    try:
+        host = (urlparse((url or "").strip()).hostname or "").lower()
+    except Exception:
+        return False
+    return host in YOUTUBE_HOSTS or host.endswith(".youtube.com")
 
 
 def sanitize_filename(name: str, fallback: str = "PW_Lecture") -> str:
@@ -38,10 +57,10 @@ def sanitize_filename(name: str, fallback: str = "PW_Lecture") -> str:
     return cleaned[:120] or fallback
 
 
-def unique_base_name(download_dir: Path, base_name: str) -> str:
+def unique_base_name(download_dir: Path, base_name: str, ext: str = ".mp4") -> str:
     candidate = base_name
     idx = 2
-    while (download_dir / f"{candidate}.mp4").exists():
+    while (download_dir / f"{candidate}{ext}").exists():
         candidate = f"{base_name} ({idx})"
         idx += 1
     return candidate
@@ -318,6 +337,257 @@ def _run_process(
     return rc, "\n".join(last_lines[-5:]), saw_403
 
 
+def _yt_format_selector(quality: str) -> str:
+    q = (quality or "best").lower()
+    height_map = {"1080p": "1080", "720p": "720", "480p": "480", "360p": "360"}
+    if q in height_map:
+        h = height_map[q]
+        return f"bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b"
+    return "bv*+ba/b"
+
+
+def _clean_yt_speed(raw: str) -> str:
+    s = (raw or "").strip()
+    if not s or "n/a" in s.lower() or "unknown" in s.lower():
+        return ""
+    return s.replace("KiB/s", "KB/s").replace("MiB/s", "MB/s").replace("GiB/s", "GB/s")
+
+
+def _build_ytdlp_command(
+    yt_url: str,
+    stage_dir: Path,
+    save_name: str,
+    quality: str,
+    yt_bins: Dict[str, object],
+) -> List[str]:
+    ytdlp_path = Path(str(yt_bins["yt_dlp"]))
+    ffmpeg_path = Path(str(yt_bins["ffmpeg"]))
+    js_runtime = yt_bins.get("js_runtime")
+
+    cmd = [
+        str(ytdlp_path),
+        "--no-playlist",
+        "--newline",
+        "--progress",
+        "--no-colors",
+        "--ffmpeg-location", str(ffmpeg_path),
+        "--referer", "https://www.pw.live/",
+        "--retries", "5",
+        "--fragment-retries", "5",
+        "--concurrent-fragments", "8",
+        "-f", _yt_format_selector(quality),
+        "-S", "res,ext:mp4:m4a",
+        "--merge-output-format", "mp4",
+        "--remux-video", "mp4",
+        "--progress-template",
+        "download:PWPROG|%(progress._percent_str)s|%(progress._speed_str)s|%(progress.status)s",
+        "--progress-template",
+        "postprocess:PWPOST|%(progress.status)s",
+        "-o", str(stage_dir / f"{save_name}.%(ext)s"),
+    ]
+
+    if isinstance(js_runtime, tuple) and len(js_runtime) == 2:
+        runtime_name, runtime_path = js_runtime
+        cmd.extend(["--js-runtimes", f"{runtime_name}:{runtime_path}"])
+
+    cmd.append(yt_url)
+    return cmd
+
+
+def _run_ytdlp_process(
+    cmd: List[str],
+    log_path: Path,
+    cancel_event: threading.Event,
+    on_progress: Callable[[float, str, str], None],
+) -> Tuple[int, str]:
+    creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        bufsize=0,
+        creationflags=creationflags,
+    )
+
+    stop_watch = threading.Event()
+
+    def _watch_cancel() -> None:
+        while not stop_watch.wait(0.3):
+            if cancel_event.is_set() and proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=4)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                return
+
+    watcher = threading.Thread(target=_watch_cancel, daemon=True)
+    watcher.start()
+
+    state = {
+        "stream_idx": 0,
+        "pct": 0.0,
+        "speed": "",
+        "stage": "Downloading",
+    }
+    last_error = ""
+
+    def _handle_line(raw: str, log_file) -> None:
+        nonlocal last_error
+        line = raw.strip()
+        if not line:
+            return
+
+        if line.startswith("PWPROG|"):
+            parts = line.split("|")
+            pct_str = parts[1] if len(parts) > 1 else ""
+            spd_str = parts[2] if len(parts) > 2 else ""
+            m_pct = PCT_NUM_RE.search(pct_str)
+            if m_pct:
+                raw_pct = min(100.0, max(0.0, float(m_pct.group(1))))
+                if state["stream_idx"] <= 1:
+                    est = round(raw_pct * 0.86, 1)
+                else:
+                    est = round(86.0 + raw_pct * 0.10, 1)
+                if est > state["pct"]:
+                    state["pct"] = est
+            state["speed"] = _clean_yt_speed(spd_str)
+            state["stage"] = "Downloading"
+            on_progress(state["pct"], state["speed"], state["stage"])
+            return
+
+        if line.startswith("PWPOST|"):
+            state["stage"] = "Merging MP4"
+            state["pct"] = max(state["pct"], 98.0)
+            state["speed"] = ""
+            on_progress(state["pct"], "", state["stage"])
+            return
+
+        log_file.write(line + "\n")
+        log_file.flush()
+
+        lower = line.lower()
+        if line.startswith("[download] Destination:"):
+            state["stream_idx"] += 1
+        elif line.startswith("[Merger]") or line.startswith("[VideoRemuxer]"):
+            state["stage"] = "Merging MP4"
+            state["pct"] = max(state["pct"], 98.0)
+            state["speed"] = ""
+            on_progress(state["pct"], "", state["stage"])
+        elif lower.startswith("error:"):
+            last_error = line[6:].strip()
+
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    pending = ""
+
+    try:
+        with open(log_path, "a", encoding="utf-8") as log_file:
+            assert proc.stdout is not None
+            fd = proc.stdout.fileno()
+            while True:
+                try:
+                    chunk = os.read(fd, 4096)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                text = ANSI_ESCAPE_RE.sub("", decoder.decode(chunk))
+                pending += text
+                parts = re.split(r"[\r\n]+", pending)
+                pending = parts.pop() if parts else ""
+                for part in parts:
+                    _handle_line(part, log_file)
+
+            tail = ANSI_ESCAPE_RE.sub("", pending + decoder.decode(b"", final=True))
+            for part in re.split(r"[\r\n]+", tail):
+                _handle_line(part, log_file)
+
+            if cancel_event.is_set():
+                log_file.write("\n[Cancelled by user]\n")
+                log_file.flush()
+    finally:
+        stop_watch.set()
+        watcher.join(timeout=2)
+
+    try:
+        rc = proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        rc = proc.wait()
+
+    return rc, last_error
+
+
+def _find_staged_media(stage_dir: Path, resolved_title: str) -> Optional[Path]:
+    exact = stage_dir / f"{resolved_title}.mp4"
+    if exact.exists():
+        return exact
+    for ext in (".mp4", ".mkv", ".webm", ".m4v", ".mov"):
+        matches = sorted(p for p in stage_dir.glob(f"*{ext}") if p.is_file())
+        if matches:
+            return matches[0]
+    return None
+
+
+def _download_youtube_lecture(
+    yt_url: str,
+    title: str,
+    download_dir: str,
+    quality: str,
+    cancel_event: threading.Event,
+    on_progress: Callable[[float, str, str], None],
+    stage_dir: Optional[Path] = None,
+    safe_title: Optional[str] = None,
+) -> tuple[bool, str, Optional[str], bool]:
+    save_dir = Path(download_dir).expanduser()
+    save_dir.mkdir(parents=True, exist_ok=True)
+    LOGS_DIR.mkdir(parents=True, exist_ok=True)
+
+    resolved_title = safe_title or unique_base_name(save_dir, sanitize_filename(title))
+    owns_stage = stage_dir is None
+    active_stage = stage_dir if stage_dir is not None else (save_dir / f".tmp_{uuid.uuid4().hex[:8]}")
+    log_path = LOGS_DIR / f"{resolved_title}.log"
+    active_stage.mkdir(parents=True, exist_ok=True)
+
+    try:
+        if cancel_event.is_set():
+            return False, "Cancelled", None, False
+
+        on_progress(0.0, "", "Preparing YouTube engine")
+        try:
+            yt_bins = ensure_youtube_binaries(
+                on_status=lambda status_txt: on_progress(0.0, "", status_txt)
+            )
+        except Exception as exc:
+            return False, f"Failed to set up yt-dlp: {exc}", None, False
+
+        if cancel_event.is_set():
+            return False, "Cancelled", None, False
+
+        on_progress(0.0, "", "Starting")
+        cmd = _build_ytdlp_command(yt_url, active_stage, resolved_title, quality, yt_bins)
+        rc, last_error = _run_ytdlp_process(cmd, log_path, cancel_event, on_progress)
+
+        if cancel_event.is_set():
+            return False, "Cancelled", None, False
+
+        staged_media = _find_staged_media(active_stage, resolved_title)
+        if rc == 0 and staged_media is not None:
+            ext = staged_media.suffix or ".mp4"
+            final_path = save_dir / f"{unique_base_name(save_dir, resolved_title, ext=ext)}{ext}"
+            staged_media.replace(final_path)
+            on_progress(100.0, "", "Completed")
+            return True, f"Saved to {final_path.name}", str(final_path), False
+
+        if last_error:
+            short_err = last_error[:140]
+            return False, f"YouTube download failed: {short_err}", None, False
+        return False, f"Download failed (exit {rc}). Check logs/{resolved_title}.log", None, False
+    finally:
+        if owns_stage:
+            shutil.rmtree(active_stage, ignore_errors=True)
+
+
 def download_lecture(
     mpd_url: str,
     title: str,
@@ -328,14 +598,29 @@ def download_lecture(
     on_progress: Callable[[float, str, str], None],
     stage_dir: Optional[Path] = None,
     safe_title: Optional[str] = None,
+    source_type: str = "mpd",
 ) -> tuple[bool, str, Optional[str], bool]:
     """
-    Runs N_m3u8DL-RE inside an isolated staging folder and returns
+    Download a lecture using either yt-dlp (Vidyapeeth / YouTube embeds) or
+    N_m3u8DL-RE (standard PW ClearKey DASH streams), returning
     (success, message, output_mp4_path, hit_403).
 
-    If stage_dir is supplied by QueueManager, partial segments in stage_dir/work
-    are preserved so a refreshed signed URL can resume in place.
+    For MPD jobs where stage_dir is supplied by QueueManager, partial segments
+    in stage_dir/work are preserved so a refreshed signed URL can resume in place.
     """
+    resolved_source = (source_type or "").strip().lower()
+    if resolved_source == "youtube" or is_youtube_url(mpd_url):
+        return _download_youtube_lecture(
+            yt_url=mpd_url,
+            title=title,
+            download_dir=download_dir,
+            quality=quality,
+            cancel_event=cancel_event,
+            on_progress=on_progress,
+            stage_dir=stage_dir,
+            safe_title=safe_title,
+        )
+
     save_dir = Path(download_dir).expanduser()
     save_dir.mkdir(parents=True, exist_ok=True)
     LOGS_DIR.mkdir(parents=True, exist_ok=True)

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Dict
 
 APP_NAME = "PW Lecture Downloader"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 HOST = "127.0.0.1"
 PORT = 45678
 

@@ -5,9 +5,10 @@ import shutil
 import stat
 import sys
 import tarfile
+import threading
 import zipfile
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Callable, Dict, Optional, Tuple
 
 import requests
 
@@ -25,11 +26,22 @@ FFMPEG_LINUX_ARM64_URL = "https://github.com/BtbN/FFmpeg-Builds/releases/downloa
 
 NM3U8_RELEASES_API = "https://api.github.com/repos/nilaoda/N_m3u8DL-RE/releases"
 
+
+YTDLP_WIN_X64_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+YTDLP_LINUX_X64_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
+YTDLP_LINUX_ARM64_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux_aarch64"
+
+QJS_WIN_X64_URL = "https://github.com/quickjs-ng/quickjs/releases/latest/download/qjs-windows-x86_64.exe"
+QJS_LINUX_X64_URL = "https://github.com/quickjs-ng/quickjs/releases/latest/download/qjs-linux-x86_64"
+QJS_LINUX_ARM64_URL = "https://github.com/quickjs-ng/quickjs/releases/latest/download/qjs-linux-aarch64"
+
 _PATH_CANDIDATES: Dict[str, Tuple[str, ...]] = {
     "n_m3u8dl": ("N_m3u8DL-RE", "n-m3u8dl-re"),
     "mp4decrypt": ("mp4decrypt",),
     "ffmpeg": ("ffmpeg",),
 }
+
+_yt_setup_lock = threading.Lock()
 
 
 def _request_headers(github_api: bool = False) -> Dict[str, str]:
@@ -69,6 +81,14 @@ def get_local_binary_paths() -> Dict[str, Path]:
     return {key: BINARIES_DIR / name for key, name in expected_binary_names().items()}
 
 
+def get_youtube_binary_paths() -> Dict[str, Path]:
+    ext = ".exe" if IS_WINDOWS else ""
+    return {
+        "yt_dlp": BINARIES_DIR / f"yt-dlp{ext}",
+        "qjs": BINARIES_DIR / f"qjs{ext}",
+    }
+
+
 def _find_on_path(key: str) -> Optional[Path]:
     if IS_WINDOWS:
         return None
@@ -79,8 +99,16 @@ def _find_on_path(key: str) -> Optional[Path]:
     return None
 
 
+def _find_system_js_runtime() -> Optional[Tuple[str, Path]]:
+    for runtime_name, exe_name in (("deno", "deno"), ("quickjs", "qjs"), ("node", "node")):
+        found = shutil.which(exe_name)
+        if found:
+            return runtime_name, Path(found)
+    return None
+
+
 def get_binary_paths() -> Dict[str, Path]:
-    """Resolve each helper binary, preferring local binaries/ then system PATH on Linux."""
+    """Resolve each core helper binary, preferring local binaries/ then system PATH on Linux."""
     resolved: Dict[str, Path] = {}
     for key, local_path in get_local_binary_paths().items():
         if local_path.exists():
@@ -143,6 +171,28 @@ def _get_ffmpeg_url() -> str:
     )
 
 
+def _get_ytdlp_url() -> Optional[str]:
+    arch = _detect_arch()
+    if IS_WINDOWS and arch in ("x64", "arm64"):
+        return YTDLP_WIN_X64_URL
+    if IS_LINUX and arch == "x64":
+        return YTDLP_LINUX_X64_URL
+    if IS_LINUX and arch == "arm64":
+        return YTDLP_LINUX_ARM64_URL
+    return None
+
+
+def _get_qjs_url() -> Optional[str]:
+    arch = _detect_arch()
+    if IS_WINDOWS and arch in ("x64", "arm64"):
+        return QJS_WIN_X64_URL
+    if IS_LINUX and arch == "x64":
+        return QJS_LINUX_X64_URL
+    if IS_LINUX and arch == "arm64":
+        return QJS_LINUX_ARM64_URL
+    return None
+
+
 def _download_bytes(url: str, label: str) -> bytes:
     print(f"  [Setup] Downloading {label}...")
     with requests.get(url, headers=_request_headers(), stream=True, timeout=60) as resp:
@@ -164,6 +214,39 @@ def _download_bytes(url: str, label: str) -> bytes:
         if total > 0:
             print()
         return buf.getvalue()
+
+
+def _download_to_file(url: str, dest_path: Path, label: str) -> None:
+    print(f"\n  [Setup] Downloading {label}...", flush=True)
+    tmp_path = dest_path.with_name(f".{dest_path.name}.tmp")
+    try:
+        with requests.get(url, headers=_request_headers(), stream=True, timeout=60) as resp:
+            resp.raise_for_status()
+            total = int(resp.headers.get("content-length", 0))
+            downloaded = 0
+            with open(tmp_path, "wb") as dst:
+                for chunk in resp.iter_content(chunk_size=131072):
+                    if not chunk:
+                        continue
+                    dst.write(chunk)
+                    downloaded += len(chunk)
+                    if total > 0:
+                        pct = min(100.0, downloaded * 100.0 / total)
+                        mb_done = downloaded / (1024 * 1024)
+                        mb_tot = total / (1024 * 1024)
+                        sys.stdout.write(f"\r          {pct:5.1f}% ({mb_done:.1f} / {mb_tot:.1f} MB)")
+                        sys.stdout.flush()
+            if total > 0:
+                print(flush=True)
+        _make_executable(tmp_path)
+        tmp_path.replace(dest_path)
+    except Exception:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+        raise
 
 
 def _write_stream_atomic(src_stream, dest_path: Path) -> None:
@@ -207,7 +290,7 @@ def _extract_binary(archive_bytes: bytes, source_url: str, target_name: str, des
 
 def ensure_binaries(force_local: bool = False) -> Dict[str, Path]:
     """
-    Ensure all 3 helper binaries are available.
+    Ensure all 3 core helper binaries are available.
     - Checks local binaries/ first (and enforces +x on Linux).
     - On Linux, reuses binaries already in system PATH unless force_local=True.
     - Downloads any remaining missing binaries into binaries/.
@@ -241,6 +324,62 @@ def ensure_binaries(force_local: bool = False) -> Dict[str, Path]:
         _extract_binary(raw, url, names["ffmpeg"], local_paths["ffmpeg"])
 
     return local_paths if force_local else get_binary_paths()
+
+
+def ensure_youtube_binaries(
+    on_status: Optional[Callable[[str], None]] = None,
+) -> Dict[str, object]:
+    """
+    Lazily ensure standalone yt-dlp and a JS runtime (QuickJS-NG) are available
+    on first YouTube / Vidyapeeth download. Never called at startup or in CI bundles.
+    """
+    with _yt_setup_lock:
+        BINARIES_DIR.mkdir(parents=True, exist_ok=True)
+        yt_paths = get_youtube_binary_paths()
+
+
+        ytdlp_path = yt_paths["yt_dlp"]
+        if ytdlp_path.exists():
+            _make_executable(ytdlp_path)
+        else:
+            url = _get_ytdlp_url()
+            if url:
+                if on_status:
+                    on_status("Downloading yt-dlp (1st time)")
+                _download_to_file(url, ytdlp_path, "yt-dlp (Vidyapeeth / YouTube helper)")
+            else:
+                sys_ytdlp = shutil.which("yt-dlp")
+                if not sys_ytdlp:
+                    raise RuntimeError(
+                        f"No prebuilt yt-dlp binary for {sys.platform} ({_detect_arch()}). "
+                        "Install yt-dlp via your package manager or place it in binaries/."
+                    )
+                ytdlp_path = Path(sys_ytdlp)
+
+
+        js_runtime: Optional[Tuple[str, Path]] = None
+        qjs_path = yt_paths["qjs"]
+        if qjs_path.exists():
+            _make_executable(qjs_path)
+            js_runtime = ("quickjs", qjs_path)
+        else:
+            qjs_url = _get_qjs_url()
+            if qjs_url:
+                try:
+                    if on_status:
+                        on_status("Downloading QuickJS (1st time)")
+                    _download_to_file(qjs_url, qjs_path, "QuickJS-NG (~2 MB JS runtime)")
+                    js_runtime = ("quickjs", qjs_path)
+                except Exception:
+                    js_runtime = _find_system_js_runtime()
+            else:
+                js_runtime = _find_system_js_runtime()
+
+        return {
+            "yt_dlp": ytdlp_path,
+            "js_runtime": js_runtime,
+            "ffmpeg": get_binary_paths()["ffmpeg"],
+        }
 
 
 def binary_status() -> Dict[str, bool]:

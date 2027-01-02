@@ -23,13 +23,23 @@ const els = {
 
 let activeTabId = null;
 let activeTabUrl = "";
-let currentStream = { mpdUrl: "", keys: [] };
+let currentStream = { streamType: "", streamUrl: "", mpdUrl: "", keys: [] };
 let appOnline = false;
 let pollTimer = null;
 
 function setActionMessage(text, isError = false) {
   els.actionMsg.textContent = text;
   els.actionMsg.classList.toggle("err", isError);
+}
+
+function getStreamUrl(stream) {
+  return (stream && (stream.streamUrl || stream.mpdUrl)) || "";
+}
+
+function isYoutubeStream(stream) {
+  if (!stream) return false;
+  if (stream.streamType === "youtube") return true;
+  return /(?:youtube\.com|youtu\.be)/i.test(getStreamUrl(stream));
 }
 
 function getCloudFrontExpirySeconds(url) {
@@ -49,14 +59,16 @@ function getCloudFrontExpirySeconds(url) {
 }
 
 function updateDownloadButton() {
-  const remaining = currentStream.mpdUrl ? getCloudFrontExpirySeconds(currentStream.mpdUrl) : null;
+  const url = getStreamUrl(currentStream);
+  const isYt = isYoutubeStream(currentStream);
+  const remaining = !isYt && url ? getCloudFrontExpirySeconds(url) : null;
   const expired = remaining !== null && remaining <= 15;
-  const ready = appOnline && Boolean(currentStream.mpdUrl) && !expired;
+  const ready = appOnline && Boolean(url) && !expired;
 
   els.downloadBtn.disabled = !ready;
   if (!appOnline) {
     els.downloadBtn.textContent = "Companion App Offline";
-  } else if (!currentStream.mpdUrl) {
+  } else if (!url) {
     els.downloadBtn.textContent = "Play Lecture to Detect Stream";
   } else if (expired) {
     els.downloadBtn.textContent = "Link Expired — Reload Lecture Page";
@@ -66,15 +78,31 @@ function updateDownloadButton() {
 }
 
 function renderStreamState(stream) {
-  currentStream = stream || { mpdUrl: "", keys: [] };
-  const hasMpd = Boolean(currentStream.mpdUrl);
+  currentStream = stream || { streamType: "", streamUrl: "", mpdUrl: "", keys: [] };
+  const url = getStreamUrl(currentStream);
+  const isYt = isYoutubeStream(currentStream);
   const keyCount = (currentStream.keys || []).length;
-  const remaining = hasMpd ? getCloudFrontExpirySeconds(currentStream.mpdUrl) : null;
 
-  if (!hasMpd) {
-    els.mpdPill.textContent = "MPD: Waiting";
+  if (!url) {
+    els.mpdPill.textContent = "Stream: Waiting";
     els.mpdPill.className = "pill warn";
-  } else if (remaining !== null && remaining <= 15) {
+    els.keyPill.textContent = "Keys: 0";
+    els.keyPill.className = "pill warn";
+    updateDownloadButton();
+    return;
+  }
+
+  if (isYt) {
+    els.mpdPill.textContent = "Source: YouTube";
+    els.mpdPill.className = "pill ok";
+    els.keyPill.textContent = "DRM: None";
+    els.keyPill.className = "pill ok";
+    updateDownloadButton();
+    return;
+  }
+
+  const remaining = getCloudFrontExpirySeconds(url);
+  if (remaining !== null && remaining <= 15) {
     els.mpdPill.textContent = "MPD: Expired";
     els.mpdPill.className = "pill err";
   } else if (remaining !== null && remaining < 180) {
@@ -263,7 +291,6 @@ async function init() {
     activeTabId = tab.id;
     activeTabUrl = tab.url || "";
 
-
     ext.tabs.sendMessage(activeTabId, { type: "RESCAN_STREAM" }).catch(() => {});
 
     const stream = await ext.runtime.sendMessage({ type: "GET_TAB_STREAM", tabId: activeTabId });
@@ -354,13 +381,16 @@ els.downloadBtn.addEventListener("click", async () => {
     const fresh = await ext.runtime
       .sendMessage({ type: "GET_TAB_STREAM", tabId: activeTabId })
       .catch(() => null);
-    if (fresh && fresh.mpdUrl) {
+    if (fresh && getStreamUrl(fresh)) {
       currentStream = fresh;
       renderStreamState(currentStream);
     }
   }
-  if (!currentStream.mpdUrl) return;
 
+  const streamUrl = getStreamUrl(currentStream);
+  if (!streamUrl) return;
+
+  const isYt = isYoutubeStream(currentStream);
   const title = els.titleInput.value.trim() || "PW_Lecture";
   const quality = els.qualitySelect.value;
   const download_dir = els.folderInput.value.trim();
@@ -369,8 +399,9 @@ els.downloadBtn.addEventListener("click", async () => {
   setActionMessage("Sending to companion app...");
   try {
     const data = await apiRequest("/download", "POST", {
-      mpd_url: currentStream.mpdUrl,
-      keys: currentStream.keys || [],
+      mpd_url: streamUrl,
+      source_type: isYt ? "youtube" : "mpd",
+      keys: isYt ? [] : (currentStream.keys || []),
       title,
       quality,
       download_dir,
@@ -398,7 +429,7 @@ els.resetStreamBtn.addEventListener("click", async () => {
   if (activeTabId == null) return;
   ext.tabs.sendMessage(activeTabId, { type: "CLEAR_STREAM_CACHE" }).catch(() => {});
   await ext.runtime.sendMessage({ type: "CLEAR_TAB_STREAM", tabId: activeTabId });
-  renderStreamState({ mpdUrl: "", keys: [] });
+  renderStreamState({ streamType: "", streamUrl: "", mpdUrl: "", keys: [] });
   setActionMessage("Cleared. Reload or play the lecture to detect again.");
 });
 
