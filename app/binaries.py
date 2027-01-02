@@ -27,7 +27,7 @@ FFMPEG_WIN_X64_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentia
 FFMPEG_LINUX_X64_URL = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
 FFMPEG_LINUX_ARM64_URL = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-gpl.tar.xz"
 FFMPEG_MACOS_ARM64_URL = "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/snapshot/ffmpeg.zip"
-FFMPEG_MACOS_X64_URL = "https://evermeet.cx/ffmpeg/getrelease/ffmpeg/zip"
+FFMPEG_MACOS_X64_URL = "https://ffmpeg.martin-riedl.de/redirect/latest/macos/amd64/release/ffmpeg.zip"
 
 NM3U8_RELEASES_API = "https://api.github.com/repos/nilaoda/N_m3u8DL-RE/releases"
 
