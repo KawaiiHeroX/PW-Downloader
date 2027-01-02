@@ -6,7 +6,7 @@
 
 **Personal Offline Lecture Archiver for Students with Unreliable Internet**
 
-[![Latest Release](https://img.shields.io/github/v/release/KawaiiHeroX/PW-Downloader?style=for-the-badge&logo=github&color=2563eb)](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest) [![Platform: Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-for-windows) [![Platform: Linux](https://img.shields.io/badge/Linux-x64%20%2F%20Source-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#-for-linux-x64) [![Firefox Add-on](https://img.shields.io/badge/Firefox-Signed%20.XPI-FF7139?style=for-the-badge&logo=firefox-browser&logoColor=white)](#-for-firefox-1-click-signed-add-on) [![Chrome / Edge](https://img.shields.io/badge/Chrome%20%2F%20Edge-MV3%20Extension-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](#-for-chrome--edge--brave-unpacked) [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=for-the-badge)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/KawaiiHeroX/PW-Downloader?style=for-the-badge&logo=github&color=2563eb)](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest) [![Platform: Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-for-windows) [![Platform: macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20%2F%20Intel-000000?style=for-the-badge&logo=apple&logoColor=white)](#-for-macos-apple-silicon--intel) [![Platform: Linux](https://img.shields.io/badge/Linux-x64%20%2F%20Source-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#-for-linux-x64) [![Firefox Add-on](https://img.shields.io/badge/Firefox-Signed%20.XPI-FF7139?style=for-the-badge&logo=firefox-browser&logoColor=white)](#-for-firefox-1-click-signed-add-on) [![Chrome / Edge](https://img.shields.io/badge/Chrome%20%2F%20Edge-MV3%20Extension-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](#-for-chrome--edge--brave-unpacked) [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=for-the-badge)](LICENSE)
 
 [⚠️ Disclaimer](#%EF%B8%8F-important-disclaimer) • [✨ Features](#-features) • [🚀 User Guide](#-guide-1-for-users-pre-built-apps--1-click-install) • [🛠️ Build Yourself](#%EF%B8%8F-guide-2-for-developers-run-from-source--build) • [❓ FAQ](#-troubleshooting--faq) • [🔒 Privacy](PRIVACY.md)
 
@@ -29,11 +29,11 @@
 
 | Feature | What It Does |
 | :--- | :--- |
-| 🖱️ **Instant Lecture Detection** | Automatically detects playable lectures on `pw.live` (both standard batches and **Vidyapeeth / YouTube embed** batches) as soon as playback begins — no manual URL copying required. |
+| 🖱️ **Instant Lecture Detection** | Automatically detects playable standard PW lectures and Vidyapeeth (embedded YouTube) lectures on `pw.live` — no manual URL copying required. |
 | 🎞️ **Clean MP4 Output** | Pick **Best**, **1080p**, **720p**, **480p**, or **360p** and save clean, phone-ready `.mp4` files with zero leftover temporary files. |
 | 📋 **1-at-a-Time Queue** | Queue multiple lectures in a row. Downloads run sequentially so your bandwidth isn't split across simultaneous streams. |
-| 🔄 **Automatic Session Refresh** | Keeps queued and long-running downloads active on slow connections without needing manual intervention. |
-| 💾 **Remembers Your Settings** | Native OS folder picker (Windows & Linux) with persistent memory for both your download directory and preferred quality across restarts. |
+| 🔄 **Automatic Session Refresh & Resume** | Keeps queued and long-running downloads active on slow connections and preserves cached segments if a download needs to retry. |
+| 💾 **Remembers Your Settings** | Native OS folder picker (Windows, macOS & Linux) with persistent memory for both your download directory and preferred quality across restarts. |
 | 📊 **Live Progress Everywhere** | Real-time percentage, download speed (`MB/s`), and status updates displayed in both the extension popup and companion app. |
 | 🔒 **100% Local & Open Source** | Runs strictly on your local machine with zero analytics or tracking, plus transparent GitHub Actions builds with `SHA256SUMS.txt`. |
 
@@ -45,7 +45,7 @@ No Python or coding knowledge needed. Head to the **[Latest Release Page](https:
 
 ### Step 1 — Install the Browser Extension
 
-*(Works identically on both Windows and Linux.)*
+*(Works identically on Windows, macOS, and Linux.)*
 
 #### 🦊 For Firefox (1-Click Signed Add-on)
 
@@ -70,6 +70,8 @@ No Python or coding knowledge needed. Head to the **[Latest Release Page](https:
 
 ### Step 2 — Download & Run the Companion App
 
+*(Vidyapeeth / YouTube lectures automatically download `yt-dlp` and `QuickJS-NG` on first use into `binaries/` — they are never bundled into release archives so downloads stay slim.)*
+
 #### 🪟 For Windows
 
 From the **[Releases Page](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest)**, download **one** of the following:
@@ -77,12 +79,33 @@ From the **[Releases Page](https://github.com/KawaiiHeroX/PW-Downloader/releases
 | Download Option | Best For | What's Inside |
 | :--- | :--- | :--- |
 | 📦 **`pw-downloader-portable.zip`** *(Recommended)* | Beginners / Instant Start | `pw-downloader.exe` + pre-bundled `N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`. Just unzip and double-click. |
-| ⚡ **`pw-downloader-lite.exe`** | Smallest Download (~15 MB) | Standalone `.exe` that automatically downloads the 3 core helper binaries into `binaries/` on first launch. |
+| ⚡ **`pw-downloader-lite.exe`** | Smallest Download (~15 MB) | Standalone `.exe` that automatically downloads the 3 helper binaries into `binaries/` on first launch. |
 
 1. Unzip `pw-downloader-portable.zip` (if using Portable) and double-click **`pw-downloader.exe`**.
 2. Keep the console window open — once you see **`Listening to the Extension`**, you are ready to download.
 
 > **Windows SmartScreen Notice:** Because this is an unsigned open-source `.exe`, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**. Every release binary is compiled directly from this public repository via GitHub Actions and includes `SHA256SUMS.txt` for verification.
+
+#### 🍎 For macOS (Apple Silicon & Intel)
+
+From the **[Releases Page](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest)**, pick the build for your Mac (`arm64` for Apple Silicon M1/M2/M3/M4+, or `x64` for Intel):
+
+| Download Option | Best For | What's Inside |
+| :--- | :--- | :--- |
+| 📦 **`pw-downloader-macos-<arch>-portable.tar.gz`** *(Recommended)* | Instant Start | `pw-downloader` + pre-bundled macOS `N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`. |
+| ⚡ **`pw-downloader-macos-<arch>-lite`** | Smallest Download (~15 MB) | Standalone binary that reuses Homebrew/`PATH` binaries or auto-downloads any missing ones into `binaries/` on first launch. |
+
+```bash
+# If using the portable bundle (replace arm64 with x64 on Intel Macs):
+tar -xzf pw-downloader-macos-arm64-portable.tar.gz
+cd pw-downloader-macos-arm64
+xattr -cr .
+./pw-downloader
+```
+
+*(If using Lite: `chmod +x pw-downloader-macos-arm64-lite && xattr -d com.apple.quarantine pw-downloader-macos-arm64-lite && ./pw-downloader-macos-arm64-lite`.)*
+
+> **macOS Gatekeeper Notice:** Because this is an unsigned open-source binary, macOS may block it until you remove the quarantine attribute with `xattr -cr .` (or approve it in **System Settings → Privacy & Security**). Native Finder folder picking (`osascript`) and opening (`open`) work out of the box.
 
 #### 🐧 For Linux (x64)
 
@@ -108,13 +131,12 @@ cd pw-downloader-linux-x64
 
 ### Step 3 — Download Your Lectures
 
-1. Open any lecture you have authorized access to on `pw.live` and let it play for **1–2 seconds** until the extension badge turns **`RDY`**.
+1. Open any lecture you have authorized access to on `pw.live` (standard or Vidyapeeth) and let it play for **1–2 seconds** until the extension badge turns **`RDY`**.
 2. Click the **Lecture Offline Archiver** icon in your browser toolbar:
    * Edit the **Lecture Title** if desired.
    * Select your preferred **Quality** (`Best`, `1080p`, `720p`, `480p`, or `360p`).
    * Click **Browse** to pick your **Download Folder** *(remembered automatically for next time)*.
 3. Click **Download Lecture (MP4)** — the download starts immediately with live progress in both the popup and console.
-   * *(For **Vidyapeeth / YouTube** lectures, the companion app automatically downloads `yt-dlp` and `QuickJS-NG` on demand into `binaries/` the first time you download one.)*
 4. **Want to queue multiple lectures?** Open the next lecture tab and click **Download Lecture (MP4)** again. Keep your browser open while queued lectures finish.
 
 ---
@@ -125,7 +147,7 @@ Prefer running directly from Python source or compiling your own executable?
 
 ### Prerequisites
 
-* **Windows 10 / 11** or **Linux** (Ubuntu / Debian / Kali / Arch / Fedora)
+* **Windows 10 / 11**, **macOS** (Apple Silicon or Intel), or **Linux** (Ubuntu / Debian / Kali / Arch / Fedora)
 * **Python 3.10+** added to `PATH`
 * **Git**
 * *(Linux only, optional)* `python3-venv`, `zenity` (or `kdialog`), and `xdg-utils`
@@ -143,7 +165,7 @@ pip install -r requirements.txt
 python run.py
 ```
 
-#### 🐧 Linux
+#### 🍎 macOS / 🐧 Linux
 
 ```bash
 git clone https://github.com/KawaiiHeroX/PW-Downloader.git
@@ -154,7 +176,7 @@ pip install -r requirements.txt
 python3 run.py
 ```
 
-On first launch, the app automatically downloads any missing core helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`. On Linux, any helper already installed on your system `PATH` (such as `ffmpeg` or AUR packages) is reused automatically. For Vidyapeeth/YouTube lectures, `yt-dlp` and `QuickJS-NG` are fetched lazily on first use.
+On first launch, the app automatically downloads any missing core helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`. On macOS and Linux, any helper already installed on your system `PATH` (or Homebrew `/opt/homebrew/bin` & `/usr/local/bin` on macOS, e.g. `brew install ffmpeg bento4`) is reused automatically. On your first Vidyapeeth/YouTube lecture, `yt-dlp` and `QuickJS-NG` are downloaded lazily into `binaries/`.
 
 ### 2. Build Your Own Executable
 
@@ -167,6 +189,15 @@ scripts\build_exe.bat
 ```
 
 * **Output:** `dist\pw-downloader.exe`
+
+#### 🍎 macOS (`pw-downloader`)
+
+```bash
+chmod +x scripts/build_macos.sh
+./scripts/build_macos.sh
+```
+
+* **Output:** `dist/pw-downloader`
 
 #### 🐧 Linux (`pw-downloader`)
 
@@ -194,11 +225,11 @@ python scripts/pack_extensions.py
 
 ```text
 pw-downloader/
-├── app/                     # Cross-platform Python companion app (Windows & Linux)
+├── app/                     # Cross-platform Python companion app (Windows, macOS & Linux)
 ├── assets/                  # Application icons & resources
 ├── extension/               # Shared Chrome/Edge & Firefox browser extension
-├── scripts/                 # Build scripts (build_exe.bat, build_linux.sh, pack_extensions.py)
-├── .github/workflows/       # Automated Windows + Linux GitHub Actions release pipeline
+├── scripts/                 # Build scripts (build_exe.bat, build_macos.sh, build_linux.sh, pack_extensions.py)
+├── .github/workflows/       # Automated Windows + macOS + Linux GitHub Actions release pipeline
 ├── PRIVACY.md               # Local-only zero-telemetry privacy policy
 ├── requirements.txt
 ├── run.py
@@ -211,7 +242,7 @@ pw-downloader/
 
 <details> <summary><strong>🔴 Popup says "App Offline"</strong></summary>
 
-Make sure `pw-downloader.exe` (Windows), `./pw-downloader` (Linux), or `python run.py` is currently running and shows the ready status in the console. If the app fails to start, close any duplicate `pw-downloader` process and relaunch it. </details>
+Make sure `pw-downloader.exe` (Windows), `./pw-downloader` (macOS / Linux), or `python3 run.py` is currently running and shows the ready status in the console. If the app fails to start, close any duplicate `pw-downloader` process and relaunch it. </details>
 
 <details> <summary><strong>🟡 Badge does not turn "RDY"</strong></summary>
 
@@ -219,7 +250,7 @@ Make sure the video player on `pw.live` has started playing for at least 1–2 s
 
 <details> <summary><strong>🔄 Why does a muted tab briefly open and close while downloading?</strong></summary>
 
-This is normal behavior. For queued or slower standard downloads, the extension occasionally opens the lecture in a muted background tab for a few seconds to keep your session active, then closes it automatically. </details>
+This is normal behavior. For queued or slower standard lectures, the extension occasionally opens the lecture in a muted background tab for a few seconds to keep your session active, then closes it automatically. </details>
 
 <details> <summary><strong>📁 The extension popup closes when I click "Browse"</strong></summary>
 

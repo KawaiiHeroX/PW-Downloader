@@ -17,7 +17,7 @@ from app.downloader import (
 )
 
 REFRESH_THRESHOLD_SEC = 90.0
-REFRESH_TIMEOUT_SEC = 25.0
+REFRESH_TIMEOUT_SEC = 45.0
 MAX_MID_REFRESHES = 10
 
 
@@ -316,7 +316,13 @@ class QueueManager:
             save_dir = Path(job["download_dir"]).expanduser()
             save_dir.mkdir(parents=True, exist_ok=True)
             safe_title = unique_base_name(save_dir, sanitize_filename(job["title"]))
-            stage_dir = save_dir / f".tmp_{uuid.uuid4().hex[:8]}"
+            is_yt = job.get("source_type") == "youtube"
+            vid_id = "" if is_yt else sanitize_filename(_video_id_from_mpd(job["mpd_url"]), fallback="")
+            if vid_id:
+                stage_dir = save_dir / f".tmp_resume_{vid_id}_{job['quality']}"
+                _clear_staged_outputs(stage_dir)
+            else:
+                stage_dir = save_dir / f".tmp_{uuid.uuid4().hex[:8]}"
 
             def on_progress(pct: float, speed: str, stage: str) -> None:
                 with self._lock:
@@ -379,7 +385,9 @@ class QueueManager:
                         # Keep stage_dir/work (cached segments), clear stray top-level track files
                         _clear_staged_outputs(stage_dir)
             finally:
-                shutil.rmtree(stage_dir, ignore_errors=True)
+                # Preserve cached segments on failure/timeout for MPD jobs so retrying resumes instead of restarting at 0%
+                if ok or self._cancel_event.is_set() or not vid_id:
+                    shutil.rmtree(stage_dir, ignore_errors=True)
 
             with self._lock:
                 self._clear_bar_locked()

@@ -3,7 +3,7 @@
   "name": "Lecture Offline Archiver",
   "version": "1.0.1",
   "description": "Personal offline lecture archiver companion for saving authorized streams you have access to.",
-  "permissions": ["storage", "tabs"],
+  "permissions": ["alarms", "storage", "tabs"],
   "host_permissions": [
     "*://*.pw.live/*",
     "http://127.0.0.1:45678/*"

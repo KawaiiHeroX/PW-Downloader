@@ -21,11 +21,11 @@ INVALID_CHARS_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 # Splits N_m3u8DL-RE's concatenated stdout into individual log & progress lines
 BOUNDARY_RE = re.compile(
     r"(?=\d{2}:\d{2}:\d{2}\.\d{3}\s+(?:INFO|WARN|ERROR|EXTRA)\s*:)"
-    r"|(?=(?:Vid|Aud)\s+[^\r\n]{1,60}?-{5,})"
+    r"|(?=(?:Vid|Aud)\s+[^\r\n]{1,60}?[-━]{5,})"
 )
 
 PROGRESS_ROW_RE = re.compile(
-    r"^(Vid|Aud)\s+.{1,60}?-{5,}\s*(\d+)/(\d+)\s+(\d{1,3}(?:\.\d+)?)%"
+    r"^(Vid|Aud)\s+.{1,60}?[-━]{5,}\s*(\d+)/(\d+)\s+(\d{1,3}(?:\.\d+)?)%"
     r"(?:\s*([\d.]+(?:KB|MB|GB|B))(?:/([\d.]+(?:KB|MB|GB|B)))?\s*([\d.]+(?:KB|MB|GB|B)ps)?)?"
 )
 
@@ -167,7 +167,8 @@ def _run_process(
     log_path: Path,
     cancel_event: threading.Event,
     on_progress: Callable[[float, str, str], None],
-) -> tuple[int, str, bool]:
+    require_video: bool = False,
+) -> tuple[int, str, bool, bool]:
     creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     proc = subprocess.Popen(
         cmd,
@@ -208,6 +209,9 @@ def _run_process(
     saw_403 = False
     count_403 = 0
     aborted_for_403 = False
+    in_selected = False
+    saw_selected_video = False
+    aborted_no_video = False
 
     def _recompute_and_emit() -> None:
         if state["stage"] == "Downloading":
@@ -234,7 +238,7 @@ def _run_process(
         on_progress(state["pct"], state["speed"], state["stage"])
 
     def _handle_record(raw: str, log_file) -> None:
-        nonlocal saw_403, count_403, aborted_for_403
+        nonlocal saw_403, count_403, aborted_for_403, in_selected, saw_selected_video, aborted_no_video
         line = raw.strip()
         if not line:
             return
@@ -249,6 +253,7 @@ def _run_process(
             est_tot = tot_b if tot_b > 0 else (done_b if pct >= 99.9 else 0.0)
 
             if kind == "Vid":
+                saw_selected_video = True
                 state["vid_pct"] = max(state["vid_pct"], pct)
                 if est_tot > 0:
                     state["vid_total_b"] = est_tot
@@ -271,6 +276,20 @@ def _run_process(
             last_lines.pop(0)
 
         lower = line.lower()
+        if "selected streams:" in lower:
+            in_selected = True
+        elif in_selected:
+            if re.search(r"info\s*:\s*vid\b", lower):
+                saw_selected_video = True
+            elif "start downloading..." in lower or "writing meta json" in lower:
+                in_selected = False
+                if require_video and not saw_selected_video and not aborted_no_video and proc.poll() is None:
+                    aborted_no_video = True
+                    try:
+                        proc.terminate()
+                    except OSError:
+                        pass
+
         if _is_403_line(lower):
             saw_403 = True
             count_403 += 1
@@ -321,6 +340,9 @@ def _run_process(
             if cancel_event.is_set():
                 log_file.write("\n[Cancelled by user]\n")
                 log_file.flush()
+            elif aborted_no_video:
+                log_file.write("\n[Requested resolution unavailable — falling back to best video]\n")
+                log_file.flush()
             elif aborted_for_403:
                 log_file.write("\n[Paused on 403 to refresh signed URL]\n")
                 log_file.flush()
@@ -334,7 +356,8 @@ def _run_process(
         proc.kill()
         rc = proc.wait()
 
-    return rc, "\n".join(last_lines[-5:]), saw_403
+    no_video = aborted_no_video or (require_video and not saw_selected_video)
+    return rc, "\n".join(last_lines[-5:]), saw_403, no_video
 
 
 def _yt_format_selector(quality: str) -> str:
@@ -635,16 +658,25 @@ def download_lecture(
     try:
         on_progress(0.0, "", "Starting")
         cmd = _build_command(mpd_url, active_stage, work_dir, resolved_title, keys, quality)
-        rc, _tail, saw_403 = _run_process(cmd, log_path, cancel_event, on_progress)
+        rc, _tail, saw_403, no_video = _run_process(
+            cmd, log_path, cancel_event, on_progress, require_video=(quality != "best")
+        )
 
         if cancel_event.is_set():
             return False, "Cancelled", None, False
 
         staged_mp4 = active_stage / f"{resolved_title}.mp4"
-        if (rc != 0 or not staged_mp4.exists()) and quality != "best" and not saw_403:
+        if (rc != 0 or no_video or not staged_mp4.exists()) and quality != "best" and not saw_403:
+            if staged_mp4.exists():
+                try:
+                    staged_mp4.unlink()
+                except OSError:
+                    pass
             on_progress(0.0, "", f"{quality} unavailable, retrying Best")
             fallback_cmd = _build_command(mpd_url, active_stage, work_dir, resolved_title, keys, "best")
-            rc, _tail, saw_403 = _run_process(fallback_cmd, log_path, cancel_event, on_progress)
+            rc, _tail, saw_403, _no_video = _run_process(
+                fallback_cmd, log_path, cancel_event, on_progress, require_video=False
+            )
             if cancel_event.is_set():
                 return False, "Cancelled", None, False
 

@@ -111,15 +111,49 @@ def _start_linux_picker(initial_dir: str) -> Optional[subprocess.Popen]:
     return None
 
 
+def _start_macos_picker(initial_dir: str) -> Optional[subprocess.Popen]:
+    """Launch native macOS folder dialog via osascript."""
+    osascript = shutil.which("osascript") or "/usr/bin/osascript"
+    if not Path(osascript).exists():
+        return None
+
+    applescript = (
+        "on run argv\n"
+        "  set initDir to item 1 of argv\n"
+        "  set hasLoc to false\n"
+        "  try\n"
+        "    set defaultLoc to POSIX file initDir as alias\n"
+        "    set hasLoc to true\n"
+        "  end try\n"
+        "  activate\n"
+        "  if hasLoc then\n"
+        "    set chosen to choose folder with prompt \"Select Lecture Download Folder\" default location defaultLoc\n"
+        "  else\n"
+        "    set chosen to choose folder with prompt \"Select Lecture Download Folder\"\n"
+        "  end if\n"
+        "  return POSIX path of chosen\n"
+        "end run\n"
+    )
+    return subprocess.Popen(
+        [osascript, "-e", applescript, "--", initial_dir],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+
+
 def _pick_folder_tkinter(initial_dir: str) -> Optional[str]:
     try:
         import tkinter as tk
         from tkinter import filedialog
     except Exception as exc:
-        raise RuntimeError(
-            "No native folder picker found. Install 'zenity' (e.g. sudo apt install zenity) "
-            "or type the folder path directly."
-        ) from exc
+        if sys.platform.startswith("linux"):
+            hint = "Install 'zenity' (e.g. sudo apt install zenity) or type the folder path directly."
+        else:
+            hint = "Type the folder path directly."
+        raise RuntimeError(f"No native folder picker found. {hint}") from exc
 
     root = tk.Tk()
     root.withdraw()
@@ -186,6 +220,7 @@ def browse_folder():
     global _browse_state
     current = load_settings()["download_dir"]
 
+    # Close any stale picker process before opening a fresh one (Windows, macOS & Linux)
     with _browse_lock:
         if _browse_state is not None:
             _browse_state["superseded"] = True
@@ -199,6 +234,8 @@ def browse_folder():
         proc: Optional[subprocess.Popen] = None
         if os.name == "nt":
             proc = _start_windows_picker(current)
+        elif sys.platform == "darwin":
+            proc = _start_macos_picker(current)
         elif sys.platform.startswith("linux"):
             proc = _start_linux_picker(current)
 
@@ -257,6 +294,14 @@ def open_folder():
     try:
         if os.name == "nt":
             os.startfile(str(folder))
+        elif sys.platform == "darwin":
+            opener = shutil.which("open") or "/usr/bin/open"
+            subprocess.Popen(
+                [opener, str(folder)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
         elif sys.platform.startswith("linux"):
             opener = shutil.which("xdg-open")
             if not opener:
