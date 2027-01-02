@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lecture Offline Archiver",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Personal offline lecture archiver companion for saving authorized streams you have access to.",
   "browser_specific_settings": {
     "gecko": {

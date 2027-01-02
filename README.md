@@ -6,7 +6,7 @@
 
 **Personal Offline Lecture Archiver for Students with Unreliable Internet**
 
-[![Latest Release](https://img.shields.io/github/v/release/KawaiiHeroX/PW-Downloader?style=for-the-badge&logo=github&color=2563eb)](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest) [![Platform: Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-for-windows) [![Platform: Linux](https://img.shields.io/badge/Linux-x64%20%2F%20Source-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#-for-linux-x64) [![Firefox Add-on](https://img.shields.io/badge/Firefox-Signed%20.XPI-FF7139?style=for-the-badge&logo=firefox-browser&logoColor=white)](#-for-firefox-1-click-signed-add-on) [![Chrome / Edge](https://img.shields.io/badge/Chrome%20%2F%20Edge-MV3%20Extension-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](#-for-chrome--edge--brave-unpacked) [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=for-the-badge)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/KawaiiHeroX/PW-Downloader?style=for-the-badge&logo=github&color=2563eb)](https://github.com/KawaiiHeroX/PW-Downloader/releases/latest) [![Platform: Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-for-windows) [![Platform: macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20%2F%20Intel-000000?style=for-the-badge&logo=apple&logoColor=white)](#-for-macos-apple-silicon--intel) [![Platform: Linux](https://img.shields.io/badge/Linux-x64%20%2F%20Source-FCC624?style=for-the-badge&logo=linux&logoColor=black)](#-for-linux-x64) [![Firefox Add-on](https://img.shields.io/badge/Firefox-Signed%20.XPI-FF7139?style=for-the-badge&logo=firefox-browser&logoColor=white)](#-for-firefox-1-click-signed-add-on) [![Chrome / Edge](https://img.shields.io/badge/Chrome%20%2F%20Edge-MV3%20Extension-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](#-for-chrome--edge--brave-unpacked) [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=for-the-badge)](LICENSE)
 
 [⚠️ Disclaimer](#%EF%B8%8F-important-disclaimer) • [✨ Features](#-features) • [🚀 User Guide](#-guide-1-for-users-pre-built-apps--1-click-install) • [🛠️ Build Yourself](#%EF%B8%8F-guide-2-for-developers-run-from-source--build) • [❓ FAQ](#-troubleshooting--faq) • [🔒 Privacy](PRIVACY.md)
 
@@ -29,10 +29,10 @@
 
 | Feature | What It Does |
 | :--- | :--- |
-| 🖱️ **Instant Lecture Detection** | Automatically detects playable lectures on `pw.live` as soon as playback begins — no manual URL copying or page reloads required. |
+| 🖱️ **Instant Lecture Detection** | Automatically detects playable standard PW lectures and Vidyapeeth (embedded YouTube) lectures on `pw.live` — no manual URL copying required. |
 | 🎞️ **Clean MP4 Output** | Pick **Best**, **1080p**, **720p**, **480p**, or **360p** and save clean, phone-ready `.mp4` files with zero leftover temporary files. |
 | 📋 **1-at-a-Time Queue** | Queue multiple lectures in a row. Downloads run sequentially so your bandwidth isn't split across simultaneous streams. |
-| 🔄 **Automatic Session Refresh** | Keeps queued and long-running downloads active on slow connections without needing manual intervention. |
+| 🔄 **Automatic Session Refresh & Resume** | Keeps queued and long-running downloads active on slow connections and preserves cached segments if a download needs to retry. |
 | 💾 **Remembers Your Settings** | Native OS folder picker (Windows, macOS & Linux) with persistent memory for both your download directory and preferred quality across restarts. |
 | 📊 **Live Progress Everywhere** | Real-time percentage, download speed (`MB/s`), and status updates displayed in both the extension popup and companion app. |
 | 🔒 **100% Local & Open Source** | Runs strictly on your local machine with zero analytics or tracking, plus transparent GitHub Actions builds with `SHA256SUMS.txt`. |
@@ -69,6 +69,8 @@ No Python or coding knowledge needed. Head to the **[Latest Release Page](https:
 ---
 
 ### Step 2 — Download & Run the Companion App
+
+*(Vidyapeeth / YouTube lectures automatically download `yt-dlp` and `QuickJS-NG` on first use into `binaries/` — they are never bundled into release archives so downloads stay slim.)*
 
 #### 🪟 For Windows
 
@@ -129,7 +131,7 @@ cd pw-downloader-linux-x64
 
 ### Step 3 — Download Your Lectures
 
-1. Open any lecture you have authorized access to on `pw.live` and let it play for **1–2 seconds** until the extension badge turns **`RDY`**.
+1. Open any lecture you have authorized access to on `pw.live` (standard or Vidyapeeth) and let it play for **1–2 seconds** until the extension badge turns **`RDY`**.
 2. Click the **Lecture Offline Archiver** icon in your browser toolbar:
    * Edit the **Lecture Title** if desired.
    * Select your preferred **Quality** (`Best`, `1080p`, `720p`, `480p`, or `360p`).
@@ -174,7 +176,7 @@ pip install -r requirements.txt
 python3 run.py
 ```
 
-On first launch, the app automatically downloads any missing helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`. On macOS and Linux, any helper already installed on your system `PATH` (or Homebrew `/opt/homebrew/bin` & `/usr/local/bin` on macOS, e.g. `brew install ffmpeg bento4`) is reused automatically.
+On first launch, the app automatically downloads any missing core helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`. On macOS and Linux, any helper already installed on your system `PATH` (or Homebrew `/opt/homebrew/bin` & `/usr/local/bin` on macOS, e.g. `brew install ffmpeg bento4`) is reused automatically. On your first Vidyapeeth/YouTube lecture, `yt-dlp` and `QuickJS-NG` are downloaded lazily into `binaries/`.
 
 ### 2. Build Your Own Executable
 
@@ -248,7 +250,7 @@ Make sure the video player on `pw.live` has started playing for at least 1–2 s
 
 <details> <summary><strong>🔄 Why does a muted tab briefly open and close while downloading?</strong></summary>
 
-This is normal behavior. For queued or slower downloads, the extension occasionally opens the lecture in a muted background tab for a few seconds to keep your session active, then closes it automatically. </details>
+This is normal behavior. For queued or slower standard lectures, the extension occasionally opens the lecture in a muted background tab for a few seconds to keep your session active, then closes it automatically. </details>
 
 <details> <summary><strong>📁 The extension popup closes when I click "Browse"</strong></summary>
 
@@ -275,3 +277,5 @@ Third-party helper tools are fetched directly from their official releases and r
 * [N_m3u8DL-RE](https://github.com/nilaoda/N_m3u8DL-RE)
 * [Bento4 (`mp4decrypt`)](https://www.bento4.com/)
 * [FFmpeg](https://ffmpeg.org/)
+* [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+* [QuickJS-NG](https://github.com/quickjs-ng/quickjs)

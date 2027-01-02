@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from app.downloader import (
     download_lecture,
     get_cloudfront_remaining_seconds,
+    is_youtube_url,
     sanitize_filename,
     unique_base_name,
 )
@@ -111,13 +112,21 @@ class QueueManager:
         download_dir: str,
         quality: str,
         page_url: str = "",
+        source_type: str = "mpd",
     ) -> tuple[Dict, int]:
+        clean_url = mpd_url.strip()
+        resolved_source = (
+            "youtube"
+            if (source_type or "").strip().lower() == "youtube" or is_youtube_url(clean_url)
+            else "mpd"
+        )
         job = {
             "id": uuid.uuid4().hex[:10],
             "title": title.strip() or "PW_Lecture",
-            "mpd_url": mpd_url.strip(),
+            "mpd_url": clean_url,
+            "source_type": resolved_source,
             "page_url": page_url.strip(),
-            "keys": [k.strip() for k in keys if (k or "").strip()],
+            "keys": [] if resolved_source == "youtube" else [k.strip() for k in keys if (k or "").strip()],
             "download_dir": download_dir,
             "quality": quality,
             "status": "queued",
@@ -133,7 +142,11 @@ class QueueManager:
             position = len(self._queue) + (1 if self._current else 0)
             self._has_work.notify()
             self._clear_bar_locked()
-            print(f"  [Queue] Added '{job['title']}' ({quality}) -> position #{position}", flush=True)
+            tag = "YT" if resolved_source == "youtube" else "MPD"
+            print(
+                f"  [Queue] Added '{job['title']}' ({quality}, {tag}) -> position #{position}",
+                flush=True,
+            )
             if self._current:
                 self._draw_bar_locked(self._current, force=True)
         return self._public_view(job), position
@@ -197,6 +210,7 @@ class QueueManager:
         return {
             "id": job["id"],
             "title": job["title"],
+            "source_type": job.get("source_type", "mpd"),
             "quality": job["quality"],
             "download_dir": job["download_dir"],
             "status": job["status"],
@@ -209,6 +223,9 @@ class QueueManager:
 
     def _maybe_refresh_url(self, job: Dict, force: bool = False, attempt: int = 0) -> tuple[bool, str]:
         """Request a fresh signed MPD from the extension before start (<90s) or on mid-download 403."""
+        if job.get("source_type") == "youtube":
+            return True, ""
+
         remaining = get_cloudfront_remaining_seconds(job["mpd_url"])
         if not force and (remaining is None or remaining >= REFRESH_THRESHOLD_SEC):
             return True, ""
@@ -299,7 +316,8 @@ class QueueManager:
             save_dir = Path(job["download_dir"]).expanduser()
             save_dir.mkdir(parents=True, exist_ok=True)
             safe_title = unique_base_name(save_dir, sanitize_filename(job["title"]))
-            vid_id = sanitize_filename(_video_id_from_mpd(job["mpd_url"]), fallback="")
+            is_yt = job.get("source_type") == "youtube"
+            vid_id = "" if is_yt else sanitize_filename(_video_id_from_mpd(job["mpd_url"]), fallback="")
             if vid_id:
                 stage_dir = save_dir / f".tmp_resume_{vid_id}_{job['quality']}"
                 _clear_staged_outputs(stage_dir)
@@ -339,6 +357,7 @@ class QueueManager:
                             on_progress=on_progress,
                             stage_dir=stage_dir,
                             safe_title=safe_title,
+                            source_type=job.get("source_type", "mpd"),
                         )
 
                         if self._cancel_event.is_set() or ok or not hit_403:
@@ -366,7 +385,7 @@ class QueueManager:
                         # Keep stage_dir/work (cached segments), clear stray top-level track files
                         _clear_staged_outputs(stage_dir)
             finally:
-                # Preserve cached segments on failure/timeout so retrying resumes instead of restarting at 0%
+                # Preserve cached segments on failure/timeout for MPD jobs so retrying resumes instead of restarting at 0%
                 if ok or self._cancel_event.is_set() or not vid_id:
                     shutil.rmtree(stage_dir, ignore_errors=True)
 

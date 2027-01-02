@@ -10,6 +10,7 @@ from flask import Flask, jsonify, request
 
 from app.binaries import binary_status
 from app.config import APP_NAME, APP_VERSION, VALID_QUALITIES, load_settings, save_settings
+from app.downloader import is_youtube_url
 from app.queue_manager import QueueManager
 
 app = Flask(__name__)
@@ -243,7 +244,6 @@ def browse_folder():
             my_state = {"proc": proc, "superseded": False}
             _browse_state = my_state
 
-    # Fallback when no native subprocess picker is installed (e.g., source run with tkinter)
     if proc is None:
         try:
             selected = _pick_folder_tkinter(current)
@@ -269,8 +269,6 @@ def browse_folder():
         return jsonify({"ok": True, "cancelled": True, "settings": load_settings()})
 
     if proc.returncode != 0:
-        # zenity returns 1 (cancel) or 5 (timeout), kdialog returns 1 (cancel)
-        # even when harmless GTK/Qt warnings appear on stderr
         if os.name != "nt" and proc.returncode in (1, 5):
             return jsonify({"ok": True, "cancelled": True, "settings": load_settings()})
         err = (stderr or "").strip()
@@ -324,13 +322,18 @@ def open_folder():
 @app.route("/download", methods=["POST"])
 def enqueue_download():
     data = request.get_json(silent=True) or {}
-    mpd_url = str(data.get("mpd_url", "")).strip()
+    mpd_url = str(data.get("mpd_url") or data.get("stream_url") or "").strip()
     if not mpd_url.startswith(("http://", "https://")):
-        return jsonify({"ok": False, "error": "Missing or invalid MPD URL."}), 400
+        return jsonify({"ok": False, "error": "Missing or invalid stream URL."}), 400
+
+    raw_source = str(data.get("source_type", "")).strip().lower()
+    source_type = "youtube" if (raw_source == "youtube" or is_youtube_url(mpd_url)) else "mpd"
 
     title = str(data.get("title", "")).strip() or "PW_Lecture"
     raw_keys = data.get("keys")
-    if isinstance(raw_keys, list):
+    if source_type == "youtube":
+        keys = []
+    elif isinstance(raw_keys, list):
         keys = [str(k).strip() for k in raw_keys if str(k).strip()]
     elif isinstance(raw_keys, str) and raw_keys.strip():
         keys = [raw_keys.strip()]
@@ -357,6 +360,7 @@ def enqueue_download():
         download_dir=updated_settings["download_dir"],
         quality=updated_settings["quality"],
         page_url=page_url,
+        source_type=source_type,
     )
     return jsonify({"ok": True, "job": job, "position": pos, "settings": updated_settings}), 202
 

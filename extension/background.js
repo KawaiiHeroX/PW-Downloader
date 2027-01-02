@@ -3,7 +3,7 @@ const API_BASE = "http://127.0.0.1:45678";
 const QUEUE_ALARM_NAME = "pw_queue_watch";
 
 const refreshTabs = new Map();
-const tabQueues = new Map(); 
+const tabQueues = new Map();
 let activeRefreshJobId = null;
 let activePendingRefresh = null;
 let queueWatchTimer = null;
@@ -54,15 +54,41 @@ async function setBadge(tabId, text, color) {
 async function getTabStream(tabId) {
   const key = tabKey(tabId);
   const res = await ext.storage.local.get(key);
-  return res[key] || { mpdUrl: "", keys: [], updatedAt: 0 };
+  const raw = res[key];
+  if (!raw) {
+    return { streamType: "", streamUrl: "", mpdUrl: "", keys: [], updatedAt: 0 };
+  }
+  const streamUrl = raw.streamUrl || raw.mpdUrl || "";
+  const streamType = raw.streamType || (streamUrl ? "mpd" : "");
+  return {
+    streamType,
+    streamUrl,
+    mpdUrl: streamUrl,
+    keys: Array.isArray(raw.keys) ? raw.keys : [],
+    updatedAt: raw.updatedAt || 0,
+  };
 }
 
 async function saveTabStream(tabId, data) {
   const key = tabKey(tabId);
-  await ext.storage.local.set({ [key]: { ...data, updatedAt: Date.now() } });
-  if (data.mpdUrl && data.keys.length > 0) {
+  const streamUrl = data.streamUrl || data.mpdUrl || "";
+  const streamType = data.streamType || (streamUrl ? "mpd" : "");
+  const keys = Array.isArray(data.keys) ? data.keys : [];
+  const record = {
+    streamType,
+    streamUrl,
+    mpdUrl: streamUrl,
+    keys,
+    updatedAt: Date.now(),
+  };
+
+  await ext.storage.local.set({ [key]: record });
+
+  if (streamType === "youtube" && streamUrl) {
     await setBadge(tabId, "RDY", "#16a34a");
-  } else if (data.mpdUrl) {
+  } else if (streamUrl && keys.length > 0) {
+    await setBadge(tabId, "RDY", "#16a34a");
+  } else if (streamUrl) {
     await setBadge(tabId, "MPD", "#2563eb");
   } else {
     await setBadge(tabId, "", "#374151");
@@ -183,6 +209,22 @@ ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return;
   }
 
+  if (message.type === "YOUTUBE_FOUND" && sender.tab && sender.tab.id != null) {
+    const tabId = sender.tab.id;
+    if (refreshTabs.has(tabId)) return;
+    const newUrl = message.payload && message.payload.url;
+    if (!newUrl) return;
+
+    withTabLock(tabId, async () => {
+      await saveTabStream(tabId, {
+        streamType: "youtube",
+        streamUrl: newUrl,
+        keys: [],
+      });
+    });
+    return;
+  }
+
   if (message.type === "MPD_FOUND" && sender.tab && sender.tab.id != null) {
     const tabId = sender.tab.id;
     const newUrl = message.payload && message.payload.url;
@@ -236,9 +278,14 @@ ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
     withTabLock(tabId, async () => {
       const current = await getTabStream(tabId);
       const isDifferentStream =
-        current.mpdUrl && mpdPathKey(current.mpdUrl) !== mpdPathKey(newUrl);
+        current.streamType === "youtube" ||
+        (current.streamUrl && mpdPathKey(current.streamUrl) !== mpdPathKey(newUrl));
       const nextKeys = isDifferentStream ? [] : current.keys;
-      await saveTabStream(tabId, { mpdUrl: newUrl, keys: nextKeys });
+      await saveTabStream(tabId, {
+        streamType: "mpd",
+        streamUrl: newUrl,
+        keys: nextKeys,
+      });
     });
     return;
   }
@@ -251,8 +298,14 @@ ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     withTabLock(tabId, async () => {
       const current = await getTabStream(tabId);
-      const merged = Array.from(new Set([...current.keys, ...incoming]));
-      await saveTabStream(tabId, { mpdUrl: current.mpdUrl, keys: merged });
+      const baseUrl = current.streamType === "youtube" ? "" : current.streamUrl;
+      const baseKeys = current.streamType === "youtube" ? [] : current.keys;
+      const merged = Array.from(new Set([...baseKeys, ...incoming]));
+      await saveTabStream(tabId, {
+        streamType: baseUrl ? "mpd" : "",
+        streamUrl: baseUrl,
+        keys: merged,
+      });
     });
     return;
   }
@@ -275,7 +328,6 @@ ext.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.url && changeInfo.url.includes("pw.live")) {
     withTabLock(tabId, async () => {
       const current = await getTabStream(tabId);
-
       if (current.updatedAt && Date.now() - current.updatedAt < 4000) {
         return;
       }

@@ -3,6 +3,10 @@
   const ext = typeof browser !== "undefined" ? browser : chrome;
   const MAIN_SOURCE = "pw-archiver-main";
   const CONTENT_SOURCE = "pw-archiver-content";
+  const YT_EMBED_RE =
+    /(?:youtube\.com|youtube-nocookie\.com)\/embed\/([a-zA-Z0-9_-]{11})(?:[/?#]|$)/i;
+
+  let lastYoutubeId = "";
 
   window.addEventListener("message", (event) => {
     if (event.source !== window || !event.data) return;
@@ -14,8 +18,44 @@
     }
   });
 
+  function findYoutubeEmbed() {
+    if (window !== window.top) return null;
+    const iframes = document.querySelectorAll("iframe[src]");
+    for (const frame of iframes) {
+      const src = frame.getAttribute("src") || frame.src || "";
+      const m = src.match(YT_EMBED_RE);
+      if (m && m[1]) {
+        return {
+          videoId: m[1],
+          url: `https://www.youtube.com/watch?v=${m[1]}`,
+          frameTitle: (frame.getAttribute("title") || "").trim(),
+        };
+      }
+    }
+    return null;
+  }
+
+  function scanYoutubeIframes(forceEmit = false) {
+    if (window !== window.top) return;
+    const found = findYoutubeEmbed();
+    if (!found) {
+      lastYoutubeId = "";
+      return;
+    }
+    if (forceEmit || found.videoId !== lastYoutubeId) {
+      lastYoutubeId = found.videoId;
+      ext.runtime
+        .sendMessage({
+          type: "YOUTUBE_FOUND",
+          payload: { url: found.url, videoId: found.videoId },
+        })
+        .catch(() => {});
+    }
+  }
+
   function extractLectureTitle() {
-    const generic = /^(pw\s*video\s*player|physics\s*wallah|pw\s*live|video\s*player)$/i;
+    const generic =
+      /^(pw\s*video\s*player|physics\s*wallah|pw\s*live|video\s*player|youtube\s*video\s*player)$/i;
     const selectors = [
       "[class*='video-title']",
       "[class*='lecture-title']",
@@ -35,6 +75,10 @@
         }
       }
     }
+    const yt = findYoutubeEmbed();
+    if (yt && yt.frameTitle.length >= 4 && yt.frameTitle.length <= 150 && !generic.test(yt.frameTitle)) {
+      return yt.frameTitle;
+    }
     const cleanDoc = (document.title || "")
       .replace(/\s*[\|\-–]\s*(Physics\s*Wallah|PW\s*Live|PW).*$/i, "")
       .replace(/\s+/g, " ")
@@ -47,10 +91,12 @@
 
     if (msg.type === "RESCAN_STREAM") {
       window.postMessage({ source: CONTENT_SOURCE, type: "RESCAN" }, "*");
+      scanYoutubeIframes(true);
       return;
     }
 
     if (msg.type === "CLEAR_STREAM_CACHE") {
+      lastYoutubeId = "";
       window.postMessage({ source: CONTENT_SOURCE, type: "CLEAR_CACHE" }, "*");
       return;
     }
@@ -60,6 +106,28 @@
     }
   });
 
+  if (window === window.top) {
+    let scanQueued = false;
+    const scheduleScan = () => {
+      if (scanQueued) return;
+      scanQueued = true;
+      setTimeout(() => {
+        scanQueued = false;
+        scanYoutubeIframes(false);
+      }, 250);
+    };
+
+    const observer = new MutationObserver(scheduleScan);
+    if (document.documentElement) {
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["src"],
+      });
+    }
+    scheduleScan();
+  }
 
   window.postMessage({ source: CONTENT_SOURCE, type: "RESCAN" }, "*");
 })();
