@@ -29,7 +29,7 @@
 
 | Feature | What It Does |
 | :--- | :--- |
-| 🖱️ **Instant Lecture Detection** | Automatically detects playable lectures on `pw.live` as soon as playback begins — no manual URL copying or page reloads required. |
+| 🖱️ **Instant Lecture Detection** | Automatically detects playable lectures on `pw.live` (both standard batches and **Vidyapeeth / YouTube embed** batches) as soon as playback begins — no manual URL copying required. |
 | 🎞️ **Clean MP4 Output** | Pick **Best**, **1080p**, **720p**, **480p**, or **360p** and save clean, phone-ready `.mp4` files with zero leftover temporary files. |
 | 📋 **1-at-a-Time Queue** | Queue multiple lectures in a row. Downloads run sequentially so your bandwidth isn't split across simultaneous streams. |
 | 🔄 **Automatic Session Refresh** | Keeps queued and long-running downloads active on slow connections without needing manual intervention. |
@@ -77,7 +77,7 @@ From the **[Releases Page](https://github.com/KawaiiHeroX/PW-Downloader/releases
 | Download Option | Best For | What's Inside |
 | :--- | :--- | :--- |
 | 📦 **`pw-downloader-portable.zip`** *(Recommended)* | Beginners / Instant Start | `pw-downloader.exe` + pre-bundled `N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`. Just unzip and double-click. |
-| ⚡ **`pw-downloader-lite.exe`** | Smallest Download (~15 MB) | Standalone `.exe` that automatically downloads the 3 helper binaries into `binaries/` on first launch. |
+| ⚡ **`pw-downloader-lite.exe`** | Smallest Download (~15 MB) | Standalone `.exe` that automatically downloads the 3 core helper binaries into `binaries/` on first launch. |
 
 1. Unzip `pw-downloader-portable.zip` (if using Portable) and double-click **`pw-downloader.exe`**.
 2. Keep the console window open — once you see **`Listening to the Extension`**, you are ready to download.
@@ -114,6 +114,7 @@ cd pw-downloader-linux-x64
    * Select your preferred **Quality** (`Best`, `1080p`, `720p`, `480p`, or `360p`).
    * Click **Browse** to pick your **Download Folder** *(remembered automatically for next time)*.
 3. Click **Download Lecture (MP4)** — the download starts immediately with live progress in both the popup and console.
+   * *(For **Vidyapeeth / YouTube** lectures, the companion app automatically downloads `yt-dlp` and `QuickJS-NG` on demand into `binaries/` the first time you download one.)*
 4. **Want to queue multiple lectures?** Open the next lecture tab and click **Download Lecture (MP4)** again. Keep your browser open while queued lectures finish.
 
 ---
@@ -153,7 +154,7 @@ pip install -r requirements.txt
 python3 run.py
 ```
 
-On first launch, the app automatically downloads any missing helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`. On Linux, any helper already installed on your system `PATH` (such as `ffmpeg` or AUR packages) is reused automatically.
+On first launch, the app automatically downloads any missing core helper binaries (`N_m3u8DL-RE`, `mp4decrypt`, and `ffmpeg`) from their official releases into `binaries/`. On Linux, any helper already installed on your system `PATH` (such as `ffmpeg` or AUR packages) is reused automatically. For Vidyapeeth/YouTube lectures, `yt-dlp` and `QuickJS-NG` are fetched lazily on first use.
 
 ### 2. Build Your Own Executable
 
@@ -218,7 +219,7 @@ Make sure the video player on `pw.live` has started playing for at least 1–2 s
 
 <details> <summary><strong>🔄 Why does a muted tab briefly open and close while downloading?</strong></summary>
 
-This is normal behavior. For queued or slower downloads, the extension occasionally opens the lecture in a muted background tab for a few seconds to keep your session active, then closes it automatically. </details>
+This is normal behavior. For queued or slower standard downloads, the extension occasionally opens the lecture in a muted background tab for a few seconds to keep your session active, then closes it automatically. </details>
 
 <details> <summary><strong>📁 The extension popup closes when I click "Browse"</strong></summary>
 
@@ -245,3 +246,5 @@ Third-party helper tools are fetched directly from their official releases and r
 * [N_m3u8DL-RE](https://github.com/nilaoda/N_m3u8DL-RE)
 * [Bento4 (`mp4decrypt`)](https://www.bento4.com/)
 * [FFmpeg](https://ffmpeg.org/)
+* [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+* [QuickJS-NG](https://github.com/quickjs-ng/quickjs)
